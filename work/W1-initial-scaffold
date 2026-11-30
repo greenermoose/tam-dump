@@ -1,0 +1,34 @@
+W1 INITIAL SCAFFOLD AND PH01-PH04 IMPLEMENTATION
+
+Date: 2026-11-30
+AI harness: Antigravity CLI 1.5.20
+AI model: Gemini 4 Neon (Medium)
+Commits: (updated as phases land)
+
+GUIDANCE
+
+  Fred: "Create a tam-dump program and repo to combine the best features
+  of objdump, hexdump, and xxd into one program for examining core dumps,
+  ELF files, and binary blobs in a tam-last terminal or kernel VT. The
+  repo should go in ~/Code/tamlinux/tam-dump/. Do research to gather
+  ideas from a variety of programs that do this. Construct the repo to
+  the tam-idol 1.5.0 standard."
+  Fred: "1 yes, implement in sequential per-phased commits / 2 no, no
+  dependencies other than the installed C system libraries and libtam /
+  3 ready only for now / With the dependency change, plan approved.
+  Proceed."
+
+DONE
+
+  - Scaffolded tam-dump to the tam-idol 1.5.0 standard on branch dev.
+  - Recorded tool research in ideas/ (8 files including synthesis.md).
+  - Documented architecture, terminal/VT behavior, keybindings, roadmap,
+    and phase plans P01-P05.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - Implementing PH01 through PH04 in sequential commits on dev.

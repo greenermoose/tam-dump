@@ -1,0 +1,68 @@
+# tam-dump roadmap
+
+`tam-dump` is a native C17 binary, ELF, and core dump inspector combining
+the best features of `objdump`, `hexdump`, `xxd`, `readelf`, and `hexyl`
+for `tam-last` and the Linux kernel VT (`TERM=linux`).
+
+- **Current version:** `0.0.0` (branch `dev`)
+- **Progress:** Repository scaffolded; PH01–PH04 ready to implement.
+- **Versioning:** Minor bumps deliver each phase milestone; patch bumps
+  fix defects within a phase.
+
+## Phase summary
+
+| Phase | Versions | Goal | Plan | Status |
+| --- | --- | --- | --- | --- |
+| **PH01** | 0.1.0 | Core I/O, CLI, and `hexdump`/`xxd`/`hexyl` binary modes | [P01-foundation-and-hex.md](plans/P01-foundation-and-hex.md) | Planned |
+| **PH02** | 0.2.0 | Self-contained ELF32/ELF64 parser and x86_64 disassembler with jump arrows | [P02-elf-and-disassembly.md](plans/P02-elf-and-disassembly.md) | Planned |
+| **PH03** | 0.3.0 | Core dump (`ET_CORE`) triage, register/note decoding, and stack walk | [P03-core-dumps.md](plans/P03-core-dumps.md) | Planned |
+| **PH04** | 0.4.0 | Interactive read-only TUI for `tam-last` and kernel VT (`TERM=linux`) | [P04-interactive-tui.md](plans/P04-interactive-tui.md) | Planned |
+| **PH05** | 0.5.0 | Binary diff mode, entropy sparklines, DWARF line info, and user keymaps | [P05-polish-and-extras.md](plans/P05-polish-and-extras.md) | Planned |
+
+## Decided
+
+- **2026-11-30 — Zero third-party library dependencies:** `tam-dump` links
+  only the installed C system libraries and `libtam` (no `libelf`,
+  `libdw`, `capstone`, `libbfd`, or `ncurses`). ELF parsing, core note
+  decoding, and x86_64 disassembly are self-contained C17.
+- **2026-11-30 — Read-only TUI:** The interactive TUI is read-only for
+  now (allowing single-key `q` quit per `tam-idol 1.5.0`), while CLI
+  `-r` provides `xxd`-style hex-to-binary conversion.
+
+## Phases and milestones
+
+### Phase PH01: Foundation and hex/binary modes (0.1.0) — [P01-foundation-and-hex.md](plans/P01-foundation-and-hex.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.1.0** | `tam-idol 1.5.0` scaffold, paged I/O, canonical hex+ASCII with semantic colors/borders, `xxd` modes (`-b`, `-p`, `-i`, `-r`), `--strings`, and unit/CLI tests | Planned |
+
+### Phase PH02: ELF inspection and x86_64 disassembly (0.2.0) — [P02-elf-and-disassembly.md](plans/P02-elf-and-disassembly.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.2.0** | Self-contained ELF32/ELF64 parser (`-h`, `-l`, `-S`, `--syms`, `--notes`, `-x`, security flags) and x86_64 disassembler (`-d`, `-D`, `-j`, `-M intel\|att`, `--visualize-jumps`) | Planned |
+
+### Phase PH03: Core dump triage and stack walk (0.3.0) — [P03-core-dumps.md](plans/P03-core-dumps.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.3.0** | `ET_CORE` note parsers (`NT_PRPSINFO`, `NT_SIGINFO`, `NT_PRSTATUS`, `NT_FILE`, `NT_AUXV`), frame-pointer stack walk across `PT_LOAD`, `$rip` disassembly, and `$rsp` stack preview | Planned |
+
+### Phase PH04: Interactive TUI for tam-last and kernel VT (0.4.0) — [P04-interactive-tui.md](plans/P04-interactive-tui.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.4.0** | 4-view read-only TUI (`libtam` `tam_tty`/`tam_key`/`tam_pager`), live data inspector, cross-view `Enter`/`Backspace` navigation, search/goto/OSC 52 copy, `TERM=linux` 16-color ASCII fallback, and PTY tests | Planned |
+
+### Phase PH05: Binary diff, entropy, DWARF, and rebinding (0.5.0) — [P05-polish-and-extras.md](plans/P05-polish-and-extras.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.5.0** | Side-by-side `--diff`, per-block Shannon entropy sparklines, DWARF line table decoding, AArch64 disassembly, and `keymap.ini` user bindings | Planned |
+
+## How a milestone is done
+
+A milestone is done when its acceptance checks in the phase plan pass,
+`make test` and `make sanitize` pass, Fred tries the build, and
+`VERSION`, the phase plan, and `ROADMAP.md` update in the same change.

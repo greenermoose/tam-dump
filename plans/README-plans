@@ -1,0 +1,45 @@
+PLANS
+
+This folder holds phase plans and supporting plans. ROADMAP.md lists
+ordered phases, their milestones, and the plan for each phase.
+
+
+NAMING
+
+  Roadmap phases use PH01, PH02, and so on in milestone order. Plan
+  files use P01-<name>.md, P02-<name>.md, and so on. Use at least two
+  digits in both identifiers. A plan keeps its number when the roadmap
+  order changes. Assign new plans the next unused number.
+
+
+WHAT A PLAN HOLDS
+
+  Status        not started, in progress, or done, with the current
+                version
+  Goal          what the phase achieves, in a sentence or two
+  Versions      each version in the phase with its work items
+  Acceptance    the checks that say a version is done
+  Dependencies  what the phase adds or removes (keep
+                arch/dependencies.md in step)
+  Risks         what could go wrong, and what we do about it
+  Open points   questions for Fred, which stay open until he decides
+
+
+KEEPING PLANS CURRENT
+
+  - Update the status line when work starts and when a version lands.
+  - When the work shows a plan was wrong, change the plan in the same
+    commit as the code, and say why in the commit message.
+  - Fred's decisions are written into the plan as decisions, with their
+    date. Until then, a remark from Fred is context, not a decision.
+  - Bugs found while working on a phase go in bugs/, linked from the
+    plan.
+
+
+IN THIS REPOSITORY
+
+  P01-foundation-and-hex.md   PH01 (0.1.0): I/O and hex/xxd/hexdump CLI
+  P02-elf-and-disassembly.md  PH02 (0.2.0): ELF32/64 and x86_64 disasm
+  P03-core-dumps.md           PH03 (0.3.0): ET_CORE triage and stack walk
+  P04-interactive-tui.md      PH04 (0.4.0): 4-view TUI for tam-last and VT
+  P05-polish-and-extras.md    PH05 (0.5.0): diff, entropy, DWARF, keymaps

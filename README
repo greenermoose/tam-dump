@@ -1,0 +1,81 @@
+TAM-DUMP - A BINARY, ELF, AND CORE DUMP INSPECTOR
+
+tam-dump combines the best features of objdump, hexdump, xxd, and readelf
+into a single native C17 program for examining core dumps, ELF files, and
+raw binary blobs. It works as a fast command-line filter when piped or
+given dump flags, and opens an interactive read-only TUI when run on a
+terminal, supporting both tam-last and the Linux kernel VT (TERM=linux).
+
+Follows the tam-idol 1.5.0 standard.
+
+
+BUILD AND TRY
+
+  Needs a C17 compiler, Make, and libtam 0.20.7 or later (plus standard
+  C and Linux system headers; no other external libraries).
+
+    make
+    make test
+    make sanitize
+    build/tam-dump sandbox/sample.bin
+    build/tam-dump -h -S -d sandbox/sample.elf
+    build/tam-dump --core sandbox/sample.core
+    printf 'hello\n' | build/tam-dump -p
+    printf '68656c6c6f0a\n' | build/tam-dump -r -p
+
+  make install and make uninstall use PREFIX (default $HOME/.local).
+  DESTDIR lets a packager stage the files. make clean removes build/.
+
+
+MODES AND FEATURES
+
+  Hex and binary blobs (hexdump + xxd + hexyl):
+    Canonical hex + ASCII (-C), semantic byte-category colors, Unicode or
+    ASCII box borders (--border=auto|unicode|ascii|none), duplicate-line
+    squeezing (*, -v to disable), binary bits (-b), plain hex (-p),
+    C include array (-i), reverse hex to binary (-r), offset/length
+    slicing (-s, -n, -o), grouping (-g), width (-c), uppercase (-u),
+    and printable string extraction (--strings).
+
+  ELF files (objdump + readelf):
+    Self-contained ELF32/ELF64 parser for headers (-h), program headers
+    (-l), section headers (-S), symbols (--syms), dynamic tags,
+    relocations, notes (--notes), section hex dump (-x <sec>), security
+    flags (PIE, NX, RELRO), and x86_64 disassembly (-d, -D, -j,
+    -M intel|att, --no-show-raw-insn, --visualize-jumps).
+
+  Core dumps (ET_CORE):
+    Decodes NT_PRPSINFO, NT_SIGINFO, NT_PRSTATUS (x86_64 registers),
+    NT_FILE VMA mappings, and NT_AUXV; walks frame pointers across
+    PT_LOAD segments; disassembles around $rip and previews stack memory
+    around $rsp.
+
+  Interactive TUI (tam-last and TERM=linux):
+    Four views: (1) Overview / Core Triage, (2) Hex + Live Data
+    Inspector, (3) Disassembly with jump arrows, (4) Structure tables.
+    Automatic 16-color + ASCII fallback on TERM=linux. See
+    keys/keybindings.md for all shortcuts.
+
+
+WHERE THINGS ARE
+
+  src/, include/   C17 source and headers
+  tests/           unit, CLI, and PTY tests
+  arch/            architecture and terminal/VT notes
+  ideas/           notes from objdump, hexdump, xxd, readelf, hexyl, etc.
+  keys/            keybindings (follows tam-idol 1.5.0)
+  plans/           phased implementation plans P01-P05
+  bugs/, reviews/  numbered bug and review records
+  sandbox/         sample generator for blobs, ELF files, and core dumps
+  work/            WHATNOW (read it first) and work session records
+  ROADMAP.md       phases, versions, and milestones
+  UPSTREAM.md      code taken from other projects (none)
+  AI-BLAME.md      how AI work is recorded here
+  COPYRIGHT        copyright and license notices
+  LICENSE          GNU General Public License, version 3
+
+
+LICENSE
+
+  tam-dump is free software under the GNU General Public License,
+  version 3 or later. See COPYRIGHT.

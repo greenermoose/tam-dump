@@ -1,0 +1,34 @@
+WHATNOW
+
+What tam-dump is doing now and what comes next. Read this first;
+revise it at the end of every session (work/README-work).
+
+Updated: 2026-11-30, with W1
+
+STATE
+
+  Version 0.0.0 on branch dev. Repository scaffolded to the
+  tam-idol 1.5.0 standard with ROADMAP.md, plans P01-P05, ideas/,
+  arch/, and keys/keybindings.md. Ready to implement PH01-PH04.
+
+NEXT
+
+  1. PH01 (0.1.0): Makefile, include/tam_dump.h, src/io.c, src/hex.c,
+     src/main.c, and unit/CLI tests.
+  2. PH02 (0.2.0): Self-contained ELF32/ELF64 parser (src/elf.c) and
+     x86_64 disassembler with jump arrows (src/disasm.c).
+  3. PH03 (0.3.0): Core dump note decoding and stack walk (src/core.c).
+  4. PH04 (0.4.0): Interactive 4-view TUI for tam-last and TERM=linux
+     (src/tui.c) with PTY tests.
+
+WAITING FOR FRED
+
+  Nothing.
+
+WATCH OUT
+
+  - Zero third-party libraries: link only standard C/Linux system
+    libraries and libtam (static libtam.a).
+  - Keep the interactive TUI read-only for now; CLI -r handles hex to
+    binary conversion.
+  - Run tam-idol/tools/idol-check and make sanitize before finishing.
