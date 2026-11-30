@@ -1,6 +1,6 @@
 # P01: Foundation and hex/binary modes (0.1.0)
 
-Status: Planned
+Status: Done (2026-11-30)
 
 ## Goal
 

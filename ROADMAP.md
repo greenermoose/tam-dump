@@ -4,8 +4,8 @@
 the best features of `objdump`, `hexdump`, `xxd`, `readelf`, and `hexyl`
 for `tam-last` and the Linux kernel VT (`TERM=linux`).
 
-- **Current version:** `0.0.0` (branch `dev`)
-- **Progress:** Repository scaffolded; PH01–PH04 ready to implement.
+- **Current version:** `0.1.0` (branch `dev`)
+- **Progress:** 1 of 5 phases done (PH01). PH02 next.
 - **Versioning:** Minor bumps deliver each phase milestone; patch bumps
   fix defects within a phase.
 
@@ -13,7 +13,7 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
-| **PH01** | 0.1.0 | Core I/O, CLI, and `hexdump`/`xxd`/`hexyl` binary modes | [P01-foundation-and-hex.md](plans/P01-foundation-and-hex.md) | Planned |
+| **PH01** | 0.1.0 | Core I/O, CLI, and `hexdump`/`xxd`/`hexyl` binary modes | [P01-foundation-and-hex.md](plans/P01-foundation-and-hex.md) | Done (2026-11-30) |
 | **PH02** | 0.2.0 | Self-contained ELF32/ELF64 parser and x86_64 disassembler with jump arrows | [P02-elf-and-disassembly.md](plans/P02-elf-and-disassembly.md) | Planned |
 | **PH03** | 0.3.0 | Core dump (`ET_CORE`) triage, register/note decoding, and stack walk | [P03-core-dumps.md](plans/P03-core-dumps.md) | Planned |
 | **PH04** | 0.4.0 | Interactive read-only TUI for `tam-last` and kernel VT (`TERM=linux`) | [P04-interactive-tui.md](plans/P04-interactive-tui.md) | Planned |
@@ -35,7 +35,7 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.1.0** | `tam-idol 1.5.0` scaffold, paged I/O, canonical hex+ASCII with semantic colors/borders, `xxd` modes (`-b`, `-p`, `-i`, `-r`), `--strings`, and unit/CLI tests | Planned |
+| **0.1.0** | `tam-idol 1.5.0` scaffold, paged I/O, canonical hex+ASCII with semantic colors/borders, `xxd` modes (`-b`, `-p`, `-i`, `-r`), `--strings`, and unit/CLI tests | Done (2026-11-30) |
 
 ### Phase PH02: ELF inspection and x86_64 disassembly (0.2.0) — [P02-elf-and-disassembly.md](plans/P02-elf-and-disassembly.md)
 
