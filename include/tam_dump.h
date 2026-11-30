@@ -350,4 +350,10 @@ const char *td_core_find_mapping(const td_core_t *c, uint64_t vaddr, uint64_t *o
 void td_core_print_summary(const td_buf_t *b, const td_elf_t *e, const td_core_t *c,
                            const td_opts_t *o, const td_theme_t *t, FILE *out);
 
+/* -------------------------------------------------------------------------
+ * Interactive read-only TUI via libtam (src/tui.c)
+ * ------------------------------------------------------------------------- */
+int td_tui_run(const td_buf_t *b, const td_elf_t *e, const td_core_t *c,
+               td_opts_t *o);
+
 #endif

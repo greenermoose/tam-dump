@@ -3,7 +3,7 @@ W1 INITIAL SCAFFOLD AND PH01-PH04 IMPLEMENTATION
 Date: 2026-11-30
 AI harness: Antigravity CLI 1.5.20
 AI model: Gemini 4 Neon (Medium)
-Commits: (updated as phases land)
+Commits: e14cc88, 2afba28, c20f63c, 52049ba
 
 GUIDANCE
 
@@ -20,10 +20,20 @@ GUIDANCE
 
 DONE
 
-  - Scaffolded tam-dump to the tam-idol 1.5.0 standard on branch dev.
-  - Recorded tool research in ideas/ (8 files including synthesis.md).
-  - Documented architecture, terminal/VT behavior, keybindings, roadmap,
-    and phase plans P01-P05.
+  - Scaffolded tam-dump to tam-idol 1.5.0 on branch dev with ideas/
+    research notes, arch/, keys/keybindings.md, ROADMAP.md, plans P01-P05.
+  - PH01 (0.1.0): mmap/stdin I/O, canonical hex+ASCII with semantic byte
+    colors and Unicode/ASCII borders, squeezing, xxd modes (-b, -p, -i,
+    -r), --strings, and test_hex + tests/cli.sh.
+  - PH02 (0.2.0): self-contained ELF32/ELF64 parser and x86_64
+    disassembler (Intel/AT&T, symbol resolution, --visualize-jumps) and
+    test_elf.
+  - PH03 (0.3.0): self-contained ET_CORE note decoder (NT_PRPSINFO,
+    NT_SIGINFO, NT_PRSTATUS, NT_FILE, NT_AUXV), frame-pointer stack walk,
+    $rip disassembly, $rsp stack preview (--core), and test_core.
+  - PH04 (0.4.0): 4-view read-only interactive TUI on libtam (tam_tty,
+    tam_key, tam_pager), Live Data Inspector, search/goto/OSC 52 copy,
+    TERM=linux 16-color ASCII fallback, and test_pty.
 
 FAILED
 
@@ -31,4 +41,4 @@ FAILED
 
 HANDOFF
 
-  - Implementing PH01 through PH04 in sequential commits on dev.
+  - Ready for Fred to try in tam-last and kernel VT; PH05 is next.

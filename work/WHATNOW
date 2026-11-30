@@ -7,23 +7,23 @@ Updated: 2026-11-30, with W1
 
 STATE
 
-  Version 0.0.0 on branch dev. Repository scaffolded to the
-  tam-idol 1.5.0 standard with ROADMAP.md, plans P01-P05, ideas/,
-  arch/, and keys/keybindings.md. Ready to implement PH01-PH04.
+  Version 0.4.0 on branch dev. Phases PH01 through PH04 are complete
+  and passing make test, make sanitize (ASan + UBSan), PTY tests for
+  both xterm-256color and TERM=linux, and tam-idol 1.5.0 idol-check.
+  Links only libc and static libtam.a.
 
 NEXT
 
-  1. PH01 (0.1.0): Makefile, include/tam_dump.h, src/io.c, src/hex.c,
-     src/main.c, and unit/CLI tests.
-  2. PH02 (0.2.0): Self-contained ELF32/ELF64 parser (src/elf.c) and
-     x86_64 disassembler with jump arrows (src/disasm.c).
-  3. PH03 (0.3.0): Core dump note decoding and stack walk (src/core.c).
-  4. PH04 (0.4.0): Interactive 4-view TUI for tam-last and TERM=linux
-     (src/tui.c) with PTY tests.
+  1. Fred dogfoods build/tam-dump on real ELF files, core dumps, and
+     binary blobs in tam-last and on a Linux kernel VT (TERM=linux).
+  2. PH05 (0.5.0): side-by-side binary diff (--diff), per-block
+     Shannon entropy sparklines, self-contained DWARF .debug_line
+     decoding, AArch64 disassembler, and keymap.ini rebinding.
 
 WAITING FOR FRED
 
-  Nothing.
+  Try build/tam-dump (or run sandbox/make-samples.sh to generate test
+  fixtures) in tam-last and on a kernel VT.
 
 WATCH OUT
 
@@ -31,4 +31,4 @@ WATCH OUT
     libraries and libtam (static libtam.a).
   - Keep the interactive TUI read-only for now; CLI -r handles hex to
     binary conversion.
-  - Run tam-idol/tools/idol-check and make sanitize before finishing.
+  - Run tam-idol/tools/idol-check and make sanitize before committing.

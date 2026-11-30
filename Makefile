@@ -17,12 +17,21 @@ VERSION := $(shell tr -d '[:space:]' < VERSION)
 LIBTAM_MIN = 0.20.7
 export PKG_CONFIG_PATH := $(HOME)/.local/lib/pkgconfig$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
 ifeq ($(filter clean uninstall,$(MAKECMDGOALS)),)
+LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam 2>/dev/null && test -r "$(HOME)/.local/include/tam_key.h" && echo yes)
+ifneq ($(LIBTAM_OK),)
+LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam)
+LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam)
+else ifneq ($(wildcard ../libtam/build/libtam.a),)
+LIBTAM_CFLAGS := -I../libtam/include
+LIBTAM_LIBS := ../libtam/build/libtam.a
+else
 LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam 2>/dev/null && echo yes)
 ifeq ($(LIBTAM_OK),)
-$(error tam-dump needs libtam $(LIBTAM_MIN) or later; install it, or add its pkg-config directory to PKG_CONFIG_PATH)
+$(error tam-dump needs libtam $(LIBTAM_MIN) or later; install it, or build ../libtam)
 endif
 LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam)
 LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam)
+endif
 endif
 
 CFLAGS ?= -O2 -g
@@ -31,11 +40,12 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-DTAM_DUMP_VERSION='"$(VERSION)"' \
 	-Iinclude $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/io.c src/hex.c src/elf.c src/disasm.c src/core.c
+CORE_SRCS = src/io.c src/hex.c src/elf.c src/disasm.c src/core.c src/tui.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
 TEST_NAMES = test_hex test_elf test_core
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
+PTY_BIN = $(B)/tests/test_pty
 
 .PHONY: all check test sanitize install uninstall clean
 
@@ -52,8 +62,14 @@ $(B)/tests/%: tests/%.c $(CORE_OBJS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM_LIBS)
 
-check: $(B)/tam-dump $(TEST_BINS)
+$(PTY_BIN): tests/test_pty.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< -lutil
+
+check: $(B)/tam-dump $(TEST_BINS) $(PTY_BIN)
 	@for t in $(TEST_BINS); do echo "Running $$t"; "$$t" || exit 1; done
+	@echo "Running $(PTY_BIN)"
+	@$(PTY_BIN) "$(B)/tam-dump"
 	@TAM_DUMP_SANITIZE="$(TAM_DUMP_SANITIZE)" sh tests/cli.sh "$(B)/tam-dump" "$(VERSION)"
 
 test: check

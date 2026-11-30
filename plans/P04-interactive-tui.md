@@ -1,6 +1,6 @@
 # P04: Interactive TUI for tam-last and kernel VT (0.4.0)
 
-Status: Planned
+Status: Done (2026-11-30)
 
 ## Goal
 

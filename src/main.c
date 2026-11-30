@@ -282,7 +282,18 @@ int main(int argc, char **argv) {
             did_elf_action = true;
         }
         if (!did_elf_action && rc == 0) {
-            rc = td_hex_dump(&buf, &opts, &theme, stdout);
+            bool want_tui = opts.force_tui ||
+                            (!opts.no_tui && is_tty && isatty(STDIN_FILENO) &&
+                             opts.hex_style == TD_HEX_CANONICAL && !opts.has_length && opts.skip == 0);
+            if (want_tui) {
+                td_core_t core;
+                memset(&core, 0, sizeof(core));
+                bool has_core = has_elf && td_core_parse(&buf, &elf, &core);
+                rc = td_tui_run(&buf, has_elf ? &elf : NULL, has_core ? &core : NULL, &opts);
+                td_core_free(&core);
+            } else {
+                rc = td_hex_dump(&buf, &opts, &theme, stdout);
+            }
         }
     }
 
