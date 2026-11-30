@@ -1,6 +1,6 @@
 # P03: Core dump triage and stack walk (0.3.0)
 
-Status: Planned
+Status: Done (2026-11-30)
 
 ## Goal
 

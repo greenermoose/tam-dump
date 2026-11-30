@@ -280,4 +280,74 @@ int td_disasm_range(const td_buf_t *b, const td_elf_t *e,
 int td_disasm_elf(const td_buf_t *b, const td_elf_t *e,
                   const td_opts_t *o, const td_theme_t *t, FILE *out);
 
+/* -------------------------------------------------------------------------
+ * Self-contained Linux ET_CORE analyzer (src/core.c)
+ * ------------------------------------------------------------------------- */
+typedef struct {
+    uint64_t r15, r14, r13, r12, rbp, rbx, r11, r10;
+    uint64_t r9, r8, rax, rcx, rdx, rsi, rdi, orig_rax;
+    uint64_t rip, cs, eflags, rsp, ss;
+    uint64_t fs_base, gs_base, ds, es, fs, gs;
+} td_x86_64_regs_t;
+
+typedef struct {
+    int32_t          lwp;
+    int16_t          cursig;
+    bool             has_regs;
+    td_x86_64_regs_t regs;
+} td_core_thread_t;
+
+typedef struct {
+    uint64_t start;
+    uint64_t end;
+    uint64_t file_ofs;
+    char     path[256];
+} td_core_mapping_t;
+
+typedef struct {
+    uint64_t type;
+    uint64_t val;
+} td_core_auxv_t;
+
+typedef struct {
+    uint64_t ip;
+    uint64_t sp;
+    uint64_t bp;
+    char     module[128];
+} td_core_frame_t;
+
+typedef struct {
+    bool               valid;
+    bool               has_prpsinfo;
+    char               state;
+    int32_t            pid;
+    int32_t            ppid;
+    uint32_t           uid;
+    uint32_t           gid;
+    char               fname[32];
+    char               psargs[96];
+
+    bool               has_siginfo;
+    int32_t            signo;
+    int32_t            sigerrno;
+    int32_t            sigcode;
+    uint64_t           fault_addr;
+
+    td_core_thread_t  *threads;
+    size_t             thread_count;
+    td_core_mapping_t *mappings;
+    size_t             mapping_count;
+    td_core_auxv_t    *auxv;
+    size_t             auxv_count;
+    td_core_frame_t    frames[32];
+    size_t             frame_count;
+} td_core_t;
+
+bool td_core_parse(const td_buf_t *b, const td_elf_t *e, td_core_t *c);
+void td_core_free(td_core_t *c);
+const char *td_signal_name(int signo);
+const char *td_core_find_mapping(const td_core_t *c, uint64_t vaddr, uint64_t *offset_in_map);
+void td_core_print_summary(const td_buf_t *b, const td_elf_t *e, const td_core_t *c,
+                           const td_opts_t *o, const td_theme_t *t, FILE *out);
+
 #endif

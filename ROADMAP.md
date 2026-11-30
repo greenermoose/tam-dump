@@ -4,8 +4,8 @@
 the best features of `objdump`, `hexdump`, `xxd`, `readelf`, and `hexyl`
 for `tam-last` and the Linux kernel VT (`TERM=linux`).
 
-- **Current version:** `0.2.0` (branch `dev`)
-- **Progress:** 2 of 5 phases done (PH01–PH02). PH03 next.
+- **Current version:** `0.3.0` (branch `dev`)
+- **Progress:** 3 of 5 phases done (PH01–PH03). PH04 next.
 - **Versioning:** Minor bumps deliver each phase milestone; patch bumps
   fix defects within a phase.
 
@@ -15,7 +15,7 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 | --- | --- | --- | --- | --- |
 | **PH01** | 0.1.0 | Core I/O, CLI, and `hexdump`/`xxd`/`hexyl` binary modes | [P01-foundation-and-hex.md](plans/P01-foundation-and-hex.md) | Done (2026-11-30) |
 | **PH02** | 0.2.0 | Self-contained ELF32/ELF64 parser and x86_64 disassembler with jump arrows | [P02-elf-and-disassembly.md](plans/P02-elf-and-disassembly.md) | Done (2026-11-30) |
-| **PH03** | 0.3.0 | Core dump (`ET_CORE`) triage, register/note decoding, and stack walk | [P03-core-dumps.md](plans/P03-core-dumps.md) | Planned |
+| **PH03** | 0.3.0 | Core dump (`ET_CORE`) triage, register/note decoding, and stack walk | [P03-core-dumps.md](plans/P03-core-dumps.md) | Done (2026-11-30) |
 | **PH04** | 0.4.0 | Interactive read-only TUI for `tam-last` and kernel VT (`TERM=linux`) | [P04-interactive-tui.md](plans/P04-interactive-tui.md) | Planned |
 | **PH05** | 0.5.0 | Binary diff mode, entropy sparklines, DWARF line info, and user keymaps | [P05-polish-and-extras.md](plans/P05-polish-and-extras.md) | Planned |
 
@@ -47,7 +47,7 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.0** | `ET_CORE` note parsers (`NT_PRPSINFO`, `NT_SIGINFO`, `NT_PRSTATUS`, `NT_FILE`, `NT_AUXV`), frame-pointer stack walk across `PT_LOAD`, `$rip` disassembly, and `$rsp` stack preview | Planned |
+| **0.3.0** | `ET_CORE` note parsers (`NT_PRPSINFO`, `NT_SIGINFO`, `NT_PRSTATUS`, `NT_FILE`, `NT_AUXV`), frame-pointer stack walk across `PT_LOAD`, `$rip` disassembly, and `$rsp` stack preview | Done (2026-11-30) |
 
 ### Phase PH04: Interactive TUI for tam-last and kernel VT (0.4.0) — [P04-interactive-tui.md](plans/P04-interactive-tui.md)
 

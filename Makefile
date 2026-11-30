@@ -31,10 +31,10 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-DTAM_DUMP_VERSION='"$(VERSION)"' \
 	-Iinclude $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/io.c src/hex.c src/elf.c src/disasm.c
+CORE_SRCS = src/io.c src/hex.c src/elf.c src/disasm.c src/core.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
-TEST_NAMES = test_hex test_elf
+TEST_NAMES = test_hex test_elf test_core
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 
 .PHONY: all check test sanitize install uninstall clean

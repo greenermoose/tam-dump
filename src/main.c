@@ -41,6 +41,7 @@ static void print_help(FILE *out) {
         "  -M, --syntax SYN      Disassembly syntax: intel (default) or att\n"
         "      --no-show-raw-insn Hide raw machine bytes in disassembly\n"
         "      --no-visualize-jumps Disable control-flow jump arrows\n"
+        "      --core            Display Linux ELF core dump triage summary\n"
         "\n"
         "Display options:\n"
         "      --color[=WHEN]    Color output: auto, always, never\n"
@@ -110,6 +111,8 @@ int main(int argc, char **argv) {
                 opts.want_dynamic = true;
             } else if (strcmp(a, "--notes") == 0) {
                 opts.want_notes = true;
+            } else if (strcmp(a, "--core") == 0) {
+                opts.want_core = true;
             } else if (strcmp(a, "-d") == 0 || strcmp(a, "--disassemble") == 0) {
                 opts.want_disasm = true;
             } else if (strncmp(a, "--disassemble=", 14) == 0) {
@@ -256,6 +259,17 @@ int main(int argc, char **argv) {
                         rc = td_hex_dump(&buf, &ho, &theme, stdout);
                     }
                 }
+            }
+            did_elf_action = true;
+        }
+        if (opts.want_core && rc == 0) {
+            td_core_t core;
+            if (!has_elf || !td_core_parse(&buf, &elf, &core)) {
+                fprintf(stderr, "tam-dump: %s is not an ELF core dump (ET_CORE)\n", buf.path);
+                rc = 1;
+            } else {
+                td_core_print_summary(&buf, &elf, &core, &opts, &theme, stdout);
+                td_core_free(&core);
             }
             did_elf_action = true;
         }
