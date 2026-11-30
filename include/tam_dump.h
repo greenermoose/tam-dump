@@ -142,4 +142,142 @@ int td_hex_reverse(const td_buf_t *b, bool plain, FILE *out);
 int td_strings_dump(const td_buf_t *b, size_t min_len, const td_theme_t *t, FILE *out);
 const char *td_byte_color(uint8_t byte, const td_theme_t *t);
 
+/* -------------------------------------------------------------------------
+ * Self-contained ELF32/ELF64 parser (src/elf.c)
+ * ------------------------------------------------------------------------- */
+typedef struct {
+    uint32_t type;
+    uint32_t flags;
+    uint64_t offset;
+    uint64_t vaddr;
+    uint64_t paddr;
+    uint64_t filesz;
+    uint64_t memsz;
+    uint64_t align;
+} td_phdr_t;
+
+typedef struct {
+    char     name[64];
+    uint32_t type;
+    uint64_t flags;
+    uint64_t addr;
+    uint64_t offset;
+    uint64_t size;
+    uint32_t link;
+    uint32_t info;
+    uint64_t addralign;
+    uint64_t entsize;
+} td_shdr_t;
+
+typedef struct {
+    char     name[128];
+    uint64_t value;
+    uint64_t size;
+    uint8_t  info;
+    uint8_t  other;
+    uint16_t shndx;
+    bool     is_dynamic;
+} td_sym_t;
+
+typedef struct {
+    int64_t  tag;
+    uint64_t val;
+    char     str[128];
+} td_dyn_t;
+
+typedef struct {
+    char     name[32];
+    uint32_t type;
+    size_t   desc_off;
+    size_t   desc_len;
+} td_note_t;
+
+typedef struct {
+    bool       valid;
+    bool       is_64;
+    bool       big_endian;
+    uint8_t    osabi;
+    uint16_t   e_type;
+    uint16_t   e_machine;
+    uint32_t   e_version;
+    uint64_t   e_entry;
+    uint64_t   e_phoff;
+    uint64_t   e_shoff;
+    uint32_t   e_flags;
+    uint16_t   e_phnum;
+    uint16_t   e_shnum;
+    uint16_t   e_shstrndx;
+
+    bool       has_pie;
+    bool       has_nx;
+    bool       has_relro;
+    bool       has_full_relro;
+    bool       has_build_id;
+    uint8_t    build_id[64];
+    size_t     build_id_len;
+    char       interp[256];
+
+    td_phdr_t *phdrs;
+    size_t     phdr_count;
+    td_shdr_t *shdrs;
+    size_t     shdr_count;
+    td_sym_t  *syms;
+    size_t     sym_count;
+    td_dyn_t  *dyns;
+    size_t     dyn_count;
+    td_note_t *notes;
+    size_t     note_count;
+} td_elf_t;
+
+bool td_is_elf(const td_buf_t *b);
+bool td_elf_parse(const td_buf_t *b, td_elf_t *e);
+void td_elf_free(td_elf_t *e);
+
+const char *td_elf_type_name(uint16_t t);
+const char *td_elf_machine_name(uint16_t m);
+const char *td_elf_pt_name(uint32_t p);
+const char *td_elf_sht_name(uint32_t s);
+
+bool td_elf_vaddr_to_offset(const td_elf_t *e, uint64_t vaddr, size_t *off_out);
+bool td_elf_offset_to_vaddr(const td_elf_t *e, size_t off, uint64_t *vaddr_out,
+                            const char **sec_name_out);
+bool td_elf_find_symbol(const td_elf_t *e, uint64_t addr,
+                        const char **name_out, uint64_t *delta_out);
+const td_shdr_t *td_elf_find_section(const td_elf_t *e, const char *name);
+const td_sym_t  *td_elf_find_symbol_by_name(const td_elf_t *e, const char *name);
+
+void td_elf_print_header(const td_elf_t *e, const td_theme_t *t, FILE *out);
+void td_elf_print_phdrs(const td_elf_t *e, const td_theme_t *t, FILE *out);
+void td_elf_print_shdrs(const td_elf_t *e, const td_theme_t *t, FILE *out);
+void td_elf_print_syms(const td_elf_t *e, const td_theme_t *t, FILE *out);
+void td_elf_print_dynamic(const td_elf_t *e, const td_theme_t *t, FILE *out);
+void td_elf_print_notes(const td_buf_t *b, const td_elf_t *e, const td_theme_t *t, FILE *out);
+
+/* -------------------------------------------------------------------------
+ * Self-contained x86_64 disassembler & jump visualizer (src/disasm.c)
+ * ------------------------------------------------------------------------- */
+typedef struct {
+    uint64_t addr;
+    size_t   file_off;
+    uint8_t  len;
+    uint8_t  bytes[15];
+    char     mnemonic[24];
+    char     operands[144];
+    bool     is_branch;
+    bool     is_call;
+    bool     has_target;
+    uint64_t target_addr;
+} td_insn_t;
+
+size_t td_disasm_x86_64_one(const uint8_t *code, size_t max_len, uint64_t addr,
+                            td_asm_syntax_t syntax, td_insn_t *out);
+
+int td_disasm_range(const td_buf_t *b, const td_elf_t *e,
+                    size_t file_off, size_t len, uint64_t base_addr,
+                    const td_opts_t *o, const td_theme_t *t,
+                    uint64_t highlight_addr, bool has_highlight, FILE *out);
+
+int td_disasm_elf(const td_buf_t *b, const td_elf_t *e,
+                  const td_opts_t *o, const td_theme_t *t, FILE *out);
+
 #endif

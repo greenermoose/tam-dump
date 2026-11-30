@@ -1,6 +1,6 @@
 # P02: ELF inspection and x86_64 disassembly (0.2.0)
 
-Status: Planned
+Status: Done (2026-11-30)
 
 ## Goal
 

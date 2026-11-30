@@ -26,6 +26,22 @@ static void print_help(FILE *out) {
         "  -v, --no-squeeze      Show all lines (do not squeeze duplicates)\n"
         "      --strings[=N]     Extract printable strings (min length N, default 4)\n"
         "\n"
+        "ELF and disassembly options (objdump + readelf):\n"
+        "  -h, --elf-header      Display ELF file header and security flags\n"
+        "  -l, --program-headers Display ELF program headers (segments)\n"
+        "  -S, --section-headers Display ELF section headers\n"
+        "      --syms            Display ELF symbol tables\n"
+        "      --dynamic         Display ELF dynamic section\n"
+        "      --notes           Display ELF notes\n"
+        "  -x, --hex-section SEC Hex dump a named ELF section\n"
+        "  -d, --disassemble     Disassemble executable ELF sections (x86_64)\n"
+        "      --disassemble=SYM Disassemble a single symbol\n"
+        "  -D, --disassemble-all Disassemble all sections (or raw blob)\n"
+        "  -j, --section SEC     Restrict disassembly to section SEC\n"
+        "  -M, --syntax SYN      Disassembly syntax: intel (default) or att\n"
+        "      --no-show-raw-insn Hide raw machine bytes in disassembly\n"
+        "      --no-visualize-jumps Disable control-flow jump arrows\n"
+        "\n"
         "Display options:\n"
         "      --color[=WHEN]    Color output: auto, always, never\n"
         "      --no-color        Disable color output\n"
@@ -63,10 +79,7 @@ int main(int argc, char **argv) {
             continue;
         }
         if (!end_opts && a[0] == '-' && a[1] != '\0') {
-            if (strcmp(a, "--help") == 0) {
-                print_help(stdout);
-                return 0;
-            }
+            if (strcmp(a, "--help") == 0) { print_help(stdout); return 0; }
             if (strcmp(a, "--version") == 0 || strcmp(a, "-V") == 0) {
                 puts("tam-dump " TAM_DUMP_VERSION);
                 return 0;
@@ -85,6 +98,32 @@ int main(int argc, char **argv) {
                 opts.uppercase = true;
             } else if (strcmp(a, "-v") == 0 || strcmp(a, "--no-squeeze") == 0) {
                 opts.squeeze = false;
+            } else if (strcmp(a, "-h") == 0 || strcmp(a, "--elf-header") == 0) {
+                opts.want_elf_hdr = true;
+            } else if (strcmp(a, "-l") == 0 || strcmp(a, "--program-headers") == 0) {
+                opts.want_phdrs = true;
+            } else if (strcmp(a, "-S") == 0 || strcmp(a, "--section-headers") == 0) {
+                opts.want_shdrs = true;
+            } else if (strcmp(a, "--syms") == 0) {
+                opts.want_syms = true;
+            } else if (strcmp(a, "--dynamic") == 0) {
+                opts.want_dynamic = true;
+            } else if (strcmp(a, "--notes") == 0) {
+                opts.want_notes = true;
+            } else if (strcmp(a, "-d") == 0 || strcmp(a, "--disassemble") == 0) {
+                opts.want_disasm = true;
+            } else if (strncmp(a, "--disassemble=", 14) == 0) {
+                opts.want_disasm = true;
+                opts.sym_filter = a + 14;
+            } else if (strcmp(a, "-D") == 0 || strcmp(a, "--disassemble-all") == 0) {
+                opts.want_disasm = true;
+                opts.want_disasm_all = true;
+            } else if (strcmp(a, "--no-show-raw-insn") == 0) {
+                opts.show_raw_insn = false;
+            } else if (strcmp(a, "--no-visualize-jumps") == 0) {
+                opts.visualize_jumps = false;
+            } else if (strcmp(a, "--visualize-jumps") == 0) {
+                opts.visualize_jumps = true;
             } else if (strcmp(a, "--no-color") == 0) {
                 opts.color_mode = TD_COLOR_NEVER;
             } else if (strcmp(a, "--color") == 0) {
@@ -113,6 +152,18 @@ int main(int argc, char **argv) {
                 opts.no_tui = true;
             } else if (strcmp(a, "-I") == 0 || strcmp(a, "--interactive") == 0) {
                 opts.force_tui = true;
+            } else if ((strcmp(a, "-j") == 0 || strcmp(a, "--section") == 0) && i + 1 < argc) {
+                opts.section_filter = argv[++i];
+            } else if ((strcmp(a, "-x") == 0 || strcmp(a, "--hex-section") == 0) && i + 1 < argc) {
+                opts.hex_section = argv[++i];
+            } else if ((strcmp(a, "-M") == 0 || strcmp(a, "--syntax") == 0) && i + 1 < argc) {
+                const char *syn = argv[++i];
+                if (strcmp(syn, "intel") == 0) opts.asm_syntax = TD_SYNTAX_INTEL;
+                else if (strcmp(syn, "att") == 0) opts.asm_syntax = TD_SYNTAX_ATT;
+                else {
+                    fprintf(stderr, "tam-dump: invalid syntax '%s' (use intel or att)\n", syn);
+                    return 2;
+                }
             } else if ((strcmp(a, "-c") == 0 || strcmp(a, "--cols") == 0) && i + 1 < argc) {
                 uint64_t v = 0;
                 if (!td_parse_size(argv[++i], &v) || v == 0 || v > 256) {
@@ -168,15 +219,60 @@ int main(int argc, char **argv) {
     td_theme_t theme;
     td_theme_init(&theme, opts.color_mode, opts.border_mode, is_tty);
 
+    td_elf_t elf;
+    memset(&elf, 0, sizeof(elf));
+    bool has_elf = td_elf_parse(&buf, &elf);
+
     int rc = 0;
+    bool did_elf_action = false;
+
     if (opts.reverse) {
         rc = td_hex_reverse(&buf, opts.hex_style == TD_HEX_PLAIN, stdout);
-    } else if (opts.want_strings) {
-        rc = td_strings_dump(&buf, opts.strings_min, &theme, stdout);
+        did_elf_action = true;
     } else {
-        rc = td_hex_dump(&buf, &opts, &theme, stdout);
+        if (opts.want_elf_hdr || opts.want_phdrs || opts.want_shdrs ||
+            opts.want_syms || opts.want_dynamic || opts.want_notes || opts.hex_section) {
+            if (!has_elf) {
+                fprintf(stderr, "tam-dump: %s is not a valid ELF file\n", buf.path);
+                rc = 1;
+            } else {
+                if (opts.want_elf_hdr) td_elf_print_header(&elf, &theme, stdout);
+                if (opts.want_phdrs)   td_elf_print_phdrs(&elf, &theme, stdout);
+                if (opts.want_shdrs)   td_elf_print_shdrs(&elf, &theme, stdout);
+                if (opts.want_syms)    td_elf_print_syms(&elf, &theme, stdout);
+                if (opts.want_dynamic) td_elf_print_dynamic(&elf, &theme, stdout);
+                if (opts.want_notes)   td_elf_print_notes(&buf, &elf, &theme, stdout);
+                if (opts.hex_section) {
+                    const td_shdr_t *sec = td_elf_find_section(&elf, opts.hex_section);
+                    if (!sec) {
+                        fprintf(stderr, "tam-dump: section not found: %s\n", opts.hex_section);
+                        rc = 1;
+                    } else {
+                        td_opts_t ho = opts;
+                        ho.skip = sec->offset;
+                        ho.length = sec->size;
+                        ho.has_length = true;
+                        ho.display_offset = sec->addr ? (sec->addr - sec->offset) : 0;
+                        rc = td_hex_dump(&buf, &ho, &theme, stdout);
+                    }
+                }
+            }
+            did_elf_action = true;
+        }
+        if (opts.want_disasm && rc == 0) {
+            rc = td_disasm_elf(&buf, has_elf ? &elf : NULL, &opts, &theme, stdout);
+            did_elf_action = true;
+        }
+        if (opts.want_strings && rc == 0) {
+            rc = td_strings_dump(&buf, opts.strings_min, &theme, stdout);
+            did_elf_action = true;
+        }
+        if (!did_elf_action && rc == 0) {
+            rc = td_hex_dump(&buf, &opts, &theme, stdout);
+        }
     }
 
+    td_elf_free(&elf);
     td_buf_close(&buf);
     return rc == 0 ? 0 : 1;
 }

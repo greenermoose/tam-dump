@@ -34,4 +34,10 @@ echo "$bits" | grep -q "01000001" || fail "bits mode missing 01000001"
 str=$(printf '\000\001TamlinuxRocks\000' | "$BIN" --no-color --strings)
 echo "$str" | grep -q "TamlinuxRocks" || fail "strings mode missing TamlinuxRocks"
 
+# ELF header, sections, and disassembly on tam-dump itself
+"$BIN" --no-color -h "$BIN" | grep -q "Class:       ELF64" || fail "ELF header check failed"
+"$BIN" --no-color -S "$BIN" | grep -q "\.text" || fail "ELF sections missing .text"
+"$BIN" --no-color -d --disassemble=main "$BIN" | grep -q "ret" || fail "ELF disassemble=main missing ret"
+"$BIN" --no-color -d -M att --disassemble=main "$BIN" | grep -q "%" || fail "ELF AT&T syntax check failed"
+
 echo "tests/cli.sh: all passed"
