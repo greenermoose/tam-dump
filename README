@@ -6,7 +6,7 @@ raw binary blobs. It works as a fast command-line filter when piped or
 given dump flags, and opens an interactive read-only TUI when run on a
 terminal, supporting both tam-last and the Linux kernel VT (TERM=linux).
 
-Follows the tam-idol 1.5.0 standard.
+Follows the tam-idol 1.5.1 standard.
 
 
 BUILD AND TRY
@@ -17,9 +17,9 @@ BUILD AND TRY
     make
     make test
     make sanitize
-    build/tam-dump sandbox/sample.bin
-    build/tam-dump -h -S -d sandbox/sample.elf
-    build/tam-dump --core sandbox/sample.core
+    build/tam-dump playpen/sample.bin
+    build/tam-dump -h -S -d playpen/sample.elf
+    build/tam-dump --core playpen/sample.core
     printf 'hello\n' | build/tam-dump -p
     printf '68656c6c6f0a\n' | build/tam-dump -r -p
 
@@ -66,7 +66,7 @@ WHERE THINGS ARE
   keys/            keybindings (follows tam-idol 1.5.0)
   plans/           phased implementation plans P01-P05
   bugs/, reviews/  numbered bug and review records
-  sandbox/         sample generator for blobs, ELF files, and core dumps
+  playpen/         sample generator for blobs, ELF files, and core dumps
   work/            WHATNOW (read it first) and work session records
   ROADMAP.md       phases, versions, and milestones
   UPSTREAM.md      code taken from other projects (none)

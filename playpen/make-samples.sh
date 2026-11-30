@@ -1,6 +1,6 @@
 #!/bin/sh
 # Generate sample binary blob, ELF executable, and synthetic core dump
-# in sandbox/ for testing and exploring tam-dump.
+# in playpen/ for testing and exploring tam-dump.
 set -eu
 dir=$(cd "$(dirname "$0")" && pwd)
 
