@@ -11,6 +11,8 @@ got=$("$BIN" --version)
 
 # --help
 "$BIN" --help | grep -q "binary, ELF, and core dump inspector" || fail "--help missing summary"
+"$BIN" --help | grep -q -- "--diff" || fail "--help missing --diff"
+"$BIN" --help | grep -q -- "--entropy" || fail "--help missing --entropy"
 
 # Plain hex round-trip via stdin
 out=$(printf 'Tamlinux\n' | "$BIN" -p)
@@ -33,6 +35,36 @@ echo "$bits" | grep -q "01000001" || fail "bits mode missing 01000001"
 # Strings mode
 str=$(printf '\000\001TamlinuxRocks\000' | "$BIN" --no-color --strings)
 echo "$str" | grep -q "TamlinuxRocks" || fail "strings mode missing TamlinuxRocks"
+
+# Side-by-side diff and entropy analysis
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+printf 'abcdef' > "$tmp/a.bin"
+printf 'abXdef' > "$tmp/b.bin"
+printf 'abcdefgh' > "$tmp/c.bin"
+
+dif=$("$BIN" --no-color --diff "$tmp/a.bin" "$tmp/b.bin")
+echo "$dif" | grep -q "1 differing byte" || fail "diff did not report one differing byte"
+echo "$dif" | grep -q "first at 0x00000002" || fail "diff missing first difference"
+echo "$dif" | grep -q "0x00000002:63->58" || fail "diff missing changed byte"
+
+same=$("$BIN" --no-color --diff "$tmp/a.bin" "$tmp/a.bin")
+echo "$same" | grep -q "no differences in compared range" || fail "diff identical check failed"
+
+longer=$("$BIN" --no-color --diff "$tmp/a.bin" "$tmp/c.bin")
+echo "$longer" | grep -q "B is 2 bytes longer" || fail "diff length check failed"
+
+ent=$("$BIN" --no-color --entropy=4 "$tmp/a.bin")
+echo "$ent" | grep -q "Entropy (Shannon, bits/byte, 4-byte blocks)" || fail "entropy header missing"
+echo "$ent" | grep -q "2.000" || fail "entropy value missing"
+echo "$ent" | grep -q "summary: 2 blocks" || fail "entropy summary missing"
+
+if "$BIN" --no-color --entropy --diff "$tmp/a.bin" "$tmp/b.bin" >/dev/null 2>&1; then
+    fail "diff and entropy should not combine"
+fi
+if "$BIN" --no-color --diff "$tmp/a.bin" >/dev/null 2>&1; then
+    fail "diff with one file should fail"
+fi
 
 # ELF header, sections, and disassembly on tam-dump itself
 "$BIN" --no-color -h "$BIN" | grep -q "Class:       ELF64" || fail "ELF header check failed"

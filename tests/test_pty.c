@@ -47,9 +47,11 @@ static void run_pty_session(const char *bin, const char *target, const char *ter
     size_t cap_len = 0;
 
     drain_pty(master, cap, 65536, &cap_len, 80);
+    assert(strstr(cap, "Entropy") != NULL);
     /* Switch views: 2 (Hex + Inspector), 3 (Disasm), 4 (Structure), Ctrl+G (Help), Esc, q (Quit) */
     assert(write(master, "2", 1) == 1);
     drain_pty(master, cap, 65536, &cap_len, 50);
+    assert(strstr(cap, "H=") != NULL);
     assert(write(master, "3", 1) == 1);
     drain_pty(master, cap, 65536, &cap_len, 50);
     assert(write(master, "4", 1) == 1);
@@ -69,8 +71,9 @@ static void run_pty_session(const char *bin, const char *target, const char *ter
     assert(strstr(cap, "Inspector") != NULL);
     assert(strstr(cap, "tam-dump keybindings") != NULL);
     if (strcmp(term, "linux") == 0) {
-        /* Kernel VT must use ASCII borders, not UTF-8 box drawing */
+        /* Kernel VT must use ASCII borders and ASCII sparklines */
         assert(strstr(cap, "\xe2\x94\x82") == NULL);
+        assert(strstr(cap, "\xe2\x96") == NULL);
         assert(strstr(cap, "VT") != NULL);
     }
 

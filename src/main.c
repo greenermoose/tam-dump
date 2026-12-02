@@ -43,6 +43,10 @@ static void print_help(FILE *out) {
         "      --no-visualize-jumps Disable control-flow jump arrows\n"
         "      --core            Display Linux ELF core dump triage summary\n"
         "\n"
+        "Analysis options:\n"
+        "      --diff FILE_A FILE_B Side-by-side byte comparison\n"
+        "      --entropy[=BLOCK] Shannon entropy per block (default 256 bytes)\n"
+        "\n"
         "Display options:\n"
         "      --color[=WHEN]    Color output: auto, always, never\n"
         "      --no-color        Disable color output\n"
@@ -66,6 +70,12 @@ static bool parse_border_mode(const char *s, td_border_mode_t *out) {
     if (strcmp(s, "ascii") == 0)      { *out = TD_BORDER_ASCII; return true; }
     if (strcmp(s, "none") == 0)       { *out = TD_BORDER_NONE; return true; }
     return false;
+}
+
+static bool has_other_output_mode(const td_opts_t *o) {
+    return o->reverse || o->want_strings || o->want_elf_hdr || o->want_phdrs ||
+           o->want_shdrs || o->want_syms || o->want_dynamic || o->want_notes ||
+           o->want_core || o->want_disasm || o->hex_section != NULL;
 }
 
 int main(int argc, char **argv) {
@@ -155,6 +165,21 @@ int main(int argc, char **argv) {
                 opts.no_tui = true;
             } else if (strcmp(a, "-I") == 0 || strcmp(a, "--interactive") == 0) {
                 opts.force_tui = true;
+            } else if (strcmp(a, "--diff") == 0) {
+                opts.diff_mode = true;
+            } else if (strncmp(a, "--diff=", 7) == 0) {
+                opts.diff_mode = true;
+                opts.diff_path_b = a + 7;
+            } else if (strcmp(a, "--entropy") == 0) {
+                opts.want_entropy = true;
+            } else if (strncmp(a, "--entropy=", 10) == 0) {
+                uint64_t v = 0;
+                if (!td_parse_size(a + 10, &v) || v == 0 || v > (1ULL << 30)) {
+                    fprintf(stderr, "tam-dump: invalid --entropy block size: %s\n", a + 10);
+                    return 2;
+                }
+                opts.want_entropy = true;
+                opts.entropy_block = (size_t)v;
             } else if ((strcmp(a, "-j") == 0 || strcmp(a, "--section") == 0) && i + 1 < argc) {
                 opts.section_filter = argv[++i];
             } else if ((strcmp(a, "-x") == 0 || strcmp(a, "--hex-section") == 0) && i + 1 < argc) {
@@ -206,10 +231,37 @@ int main(int argc, char **argv) {
         }
         if (!opts.path) {
             opts.path = a;
+        } else if (opts.diff_mode && !opts.diff_path_b) {
+            opts.diff_path_b = a;
         } else {
             fprintf(stderr, "tam-dump: unexpected extra argument: %s\n", a);
             return 2;
         }
+    }
+
+    if (opts.diff_mode && (!opts.path || !opts.diff_path_b)) {
+        fprintf(stderr, "tam-dump: --diff needs two files: FILE_A FILE_B\n");
+        return 2;
+    }
+    if (opts.diff_mode && strcmp(opts.path, "-") == 0 &&
+        strcmp(opts.diff_path_b, "-") == 0) {
+        fprintf(stderr, "tam-dump: --diff can read stdin for only one side\n");
+        return 2;
+    }
+    if (opts.diff_mode &&
+        (has_other_output_mode(&opts) || opts.want_entropy || opts.force_tui)) {
+        fprintf(stderr, "tam-dump: --diff cannot be combined with other output modes\n");
+        return 2;
+    }
+    if (opts.want_entropy &&
+        (has_other_output_mode(&opts) || opts.force_tui)) {
+        fprintf(stderr, "tam-dump: --entropy cannot be combined with other output modes\n");
+        return 2;
+    }
+    if ((opts.diff_mode || opts.want_entropy) &&
+        opts.hex_style != TD_HEX_CANONICAL) {
+        fprintf(stderr, "tam-dump: --diff and --entropy cannot be combined with -b, -p, or -i\n");
+        return 2;
     }
 
     td_buf_t buf;
@@ -221,6 +273,19 @@ int main(int argc, char **argv) {
     bool is_tty = isatty(STDOUT_FILENO) != 0;
     td_theme_t theme;
     td_theme_init(&theme, opts.color_mode, opts.border_mode, is_tty);
+
+    if (opts.diff_mode) {
+        td_buf_t buf_b;
+        if (td_buf_open(&buf_b, opts.diff_path_b) != 0) {
+            fprintf(stderr, "tam-dump: %s: %s\n", opts.diff_path_b, strerror(errno));
+            td_buf_close(&buf);
+            return 1;
+        }
+        int drc = td_diff_dump(&buf, &buf_b, &opts, &theme, stdout);
+        td_buf_close(&buf_b);
+        td_buf_close(&buf);
+        return drc == 0 ? 0 : 1;
+    }
 
     td_elf_t elf;
     memset(&elf, 0, sizeof(elf));
@@ -260,6 +325,10 @@ int main(int argc, char **argv) {
                     }
                 }
             }
+            did_elf_action = true;
+        }
+        if (opts.want_entropy && rc == 0) {
+            rc = td_entropy_dump(&buf, &opts, &theme, stdout);
             did_elf_action = true;
         }
         if (opts.want_core && rc == 0) {

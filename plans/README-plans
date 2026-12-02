@@ -42,4 +42,5 @@ IN THIS REPOSITORY
   P02-elf-and-disassembly.md  PH02 (0.2.0): ELF32/64 and x86_64 disasm
   P03-core-dumps.md           PH03 (0.3.0): ET_CORE triage and stack walk
   P04-interactive-tui.md      PH04 (0.4.0): 4-view TUI for tam-last and VT
-  P05-polish-and-extras.md    PH05 (0.5.0): diff, entropy, DWARF, keymaps
+  P05-polish-and-extras.md    PH05 (0.5.0-0.5.3): diff, entropy, DWARF,
+                              AArch64, keymaps

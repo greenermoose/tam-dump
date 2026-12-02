@@ -24,4 +24,5 @@ WHAT GOES HERE
 IN THIS REPOSITORY
 
 
-  make-samples.sh       generates sample binary blob, ELF, and core dump
+  make-samples.sh       generates sample binary blob, paired diff samples,
+                        ELF, and core dump

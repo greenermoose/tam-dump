@@ -1,8 +1,8 @@
 # tam-dump architecture
 
 `tam-dump` is a single native C17 executable linking only the C standard
-library (plus Linux `<elf.h>`) and `libtam` (`libtam.a`). It has no
-third-party library dependencies.
+library, `libm` (for `log2`), Linux `<elf.h>`, and `libtam` (`libtam.a`).
+It has no third-party library dependencies.
 
 ## Module layout
 
@@ -22,6 +22,11 @@ third-party library dependencies.
 - `src/core.c`: self-contained `ET_CORE` note decoder (`NT_PRPSINFO`,
   `NT_SIGINFO`, `NT_PRSTATUS`, `NT_FILE`, `NT_AUXV`) and frame-pointer
   stack walker across `PT_LOAD` segments.
+- `src/diff.c`: offset-aligned side-by-side byte comparison with changed
+  byte marking, length and first-difference summaries, and a capped
+  changed-offset list.
+- `src/entropy.c`: per-block Shannon entropy calculation, CLI bars, and
+  the TUI sparkline.
 - `src/tui.c`: 4-view interactive TUI built on `libtam` (`tam_tty`,
   `tam_key`, `tam_pager`) with jump history, live data inspector, search,
   and `TERM=linux` degradation.

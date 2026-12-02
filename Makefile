@@ -40,12 +40,14 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-DTAM_DUMP_VERSION='"$(VERSION)"' \
 	-Iinclude $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/io.c src/hex.c src/elf.c src/disasm.c src/core.c src/tui.c
+CORE_SRCS = src/io.c src/hex.c src/elf.c src/disasm.c src/core.c \
+	src/diff.c src/entropy.c src/tui.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
-TEST_NAMES = test_hex test_elf test_core
+TEST_NAMES = test_hex test_elf test_core test_diff test_entropy
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 PTY_BIN = $(B)/tests/test_pty
+LIBS = $(LIBTAM_LIBS) -lm
 
 .PHONY: all check test sanitize install uninstall clean
 
@@ -56,11 +58,11 @@ $(B)/%.o: src/%.c VERSION Makefile
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 $(B)/tam-dump: $(MAIN_OBJ) $(CORE_OBJS)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIN_OBJ) $(CORE_OBJS) $(LIBTAM_LIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIN_OBJ) $(CORE_OBJS) $(LIBS)
 
 $(B)/tests/%: tests/%.c $(CORE_OBJS)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM_LIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBS)
 
 $(PTY_BIN): tests/test_pty.c
 	@mkdir -p $(@D)

@@ -1,0 +1,41 @@
+W2 BINARY DIFF AND ENTROPY
+
+Date: 2026-12-02
+AI harness: opencode v2.4.3
+AI model: big-pickle (opencode/big-pickle)
+Commits: this commit
+Continues: W1
+
+GUIDANCE
+
+  Fred: "make it so" (approved the PH05 0.5.0 diff + entropy plan shown
+  in tam-view and selected patch-numbered PH05 slices).
+
+DONE
+
+  - Added PH05 0.5.0 analysis: src/diff.c implements offset-aligned
+    side-by-side binary diff (--diff FILE_A FILE_B) with changed-byte
+    marking, first-difference/length summaries, and capped change list;
+    src/entropy.c implements Shannon entropy, CLI --entropy[=BLOCK]
+    bars, and TUI sparkline/downsampled max-per-cell calculation.
+  - Wired CLI parsing/validation in src/main.c and include/tam_dump.h;
+    --diff rejects mixed output modes and stdin on both sides; --entropy
+    supports -s/-n/-o and rejects mixed modes/hex-style modes.
+  - TUI overview shows an Entropy sparkline for raw/ELF/core files; Hex
+    inspector shows current block H=value. TERM=linux uses ASCII bars.
+  - Added tests/test_diff.c, tests/test_entropy.c, CLI diff/entropy
+    cases in tests/cli.sh, and PTY assertions for Entropy/H= and no
+    Unicode bars on TERM=linux.
+  - Bumped VERSION to 0.5.0, updated README, ROADMAP, P05 plan, arch
+    docs, playpen samples, and Makefile (-lm, new objects/tests).
+  - Checked with make test, make sanitize, and tam-idol idol-check.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - Fred dogfoods diff and entropy in tam-last and on TERM=linux VT.
+  - PH05 continues: 0.5.1 DWARF .debug_line, 0.5.2 AArch64 disasm,
+    0.5.3 keymap.ini rebinding.

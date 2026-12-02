@@ -3,32 +3,47 @@ WHATNOW
 What tam-dump is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W1
+Updated: 2026-12-02, with W2
 
 STATE
 
-  Version 0.4.0 on branch dev. Phases PH01 through PH04 are complete
-  and passing make test, make sanitize (ASan + UBSan), PTY tests for
-  both xterm-256color and TERM=linux, and tam-idol 1.5.0 idol-check.
-  Links only libc and static libtam.a.
+  Version 0.5.0 on branch dev. PH01-PH04 are complete. PH05 started:
+  0.5.0 adds side-by-side binary diff (--diff FILE_A FILE_B) and
+  Shannon entropy (--entropy[=BLOCK], default 256) in CLI and TUI
+  overview/hex inspector (W2). make test, make sanitize (ASan+UBSan),
+  PTY tests for xterm-256color and TERM=linux, and idol-check pass.
+  Links libc, libm, and static libtam.a.
 
 NEXT
 
-  1. Fred dogfoods build/tam-dump on real ELF files, core dumps, and
-     binary blobs in tam-last and on a Linux kernel VT (TERM=linux).
-  2. PH05 (0.5.0): side-by-side binary diff (--diff), per-block
-     Shannon entropy sparklines, self-contained DWARF .debug_line
-     decoding, AArch64 disassembler, and keymap.ini rebinding.
+  1. Fred dogfoods 0.5.0 in tam-last and on a Linux kernel VT
+     (TERM=linux): build/tam-dump --diff playpen/sample-diff-a.bin
+     playpen/sample-diff-b.bin; build/tam-dump --entropy
+     playpen/sample.bin; build/tam-dump playpen/sample.bin and confirm
+     the Overview shows Entropy and the Hex inspector shows H=.
+     Done when Fred is satisfied with diff readability and VT output.
+  2. PH05 0.5.1: self-contained DWARF .debug_line decoding for
+     file:line annotations in disassembly/TUI. See
+     plans/P05-polish-and-extras.md. Add focused tests and fixtures.
+  3. PH05 0.5.2: AArch64 disassembler backend alongside x86_64,
+     selected by ELF machine or explicit option as planned. Keep
+     zero third-party dependencies and bounds-checked decoding.
+  4. PH05 0.5.3: user keymap.ini rebinding through libtam key name
+     parsing. Update keys/keybindings.md and PTY/CLI coverage.
 
 WAITING FOR FRED
 
-  Try build/tam-dump (or run sandbox/make-samples.sh to generate test
-  fixtures) in tam-last and on a kernel VT.
+  Try the 0.5.0 diff and entropy features in tam-last and on a kernel
+  VT. Confirm the patch-slice versioning recorded in ROADMAP.md is what
+  he wants for the remaining PH05 work.
 
 WATCH OUT
 
-  - Zero third-party libraries: link only standard C/Linux system
-    libraries and libtam (static libtam.a).
+  - Zero third-party libraries: link standard C/Linux system libraries,
+    libm, and libtam (static libtam.a) only.
   - Keep the interactive TUI read-only for now; CLI -r handles hex to
-    binary conversion.
-  - Run tam-idol/tools/idol-check and make sanitize before committing.
+    binary conversion. Diff is CLI-only in 0.5.0.
+  - --diff is offset-aligned (dhex-style); insertions make following
+    bytes differ by design.
+  - Run make test, make sanitize, and tam-idol/tools/idol-check before
+    committing.

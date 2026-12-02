@@ -20,6 +20,8 @@ BUILD AND TRY
     build/tam-dump playpen/sample.bin
     build/tam-dump -h -S -d playpen/sample.elf
     build/tam-dump --core playpen/sample.core
+    build/tam-dump --diff playpen/sample-diff-a.bin playpen/sample-diff-b.bin
+    build/tam-dump --entropy playpen/sample.bin
     printf 'hello\n' | build/tam-dump -p
     printf '68656c6c6f0a\n' | build/tam-dump -r -p
 
@@ -43,6 +45,14 @@ MODES AND FEATURES
     relocations, notes (--notes), section hex dump (-x <sec>), security
     flags (PIE, NX, RELRO), and x86_64 disassembly (-d, -D, -j,
     -M intel|att, --no-show-raw-insn, --visualize-jumps).
+
+  Analysis:
+    Side-by-side offset-aligned binary diff (--diff A B) with changed
+    bytes marked, length and first-difference summaries, and a capped
+    changed-offset list. Per-block Shannon entropy (--entropy[=BLOCK],
+    default 256 bytes) with 32-cell bars, min/avg/max summary, and a
+    downsampled sparkline in the interactive overview. The Hex inspector
+    shows the current block's entropy.
 
   Core dumps (ET_CORE):
     Decodes NT_PRPSINFO, NT_SIGINFO, NT_PRSTATUS (x86_64 registers),

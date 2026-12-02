@@ -13,6 +13,7 @@ void td_opts_default(td_opts_t *o) {
     o->cols = 16;
     o->group = 1;
     o->strings_min = 4;
+    o->entropy_block = TD_ENTROPY_DEFAULT_BLOCK;
     o->asm_syntax = TD_SYNTAX_INTEL;
     o->show_raw_insn = true;
     o->visualize_jumps = true;

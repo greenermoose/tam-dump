@@ -109,6 +109,12 @@ typedef struct {
     bool             want_strings;
     size_t           strings_min;
 
+    /* Analysis modes (PH05) */
+    bool             diff_mode;
+    const char      *diff_path_b;
+    bool             want_entropy;
+    size_t           entropy_block;
+
     /* ELF / Disasm / Core flags (wired in PH02-PH03) */
     bool             want_elf_hdr;
     bool             want_phdrs;
@@ -141,6 +147,46 @@ int td_hex_dump(const td_buf_t *b, const td_opts_t *o, const td_theme_t *t, FILE
 int td_hex_reverse(const td_buf_t *b, bool plain, FILE *out);
 int td_strings_dump(const td_buf_t *b, size_t min_len, const td_theme_t *t, FILE *out);
 const char *td_byte_color(uint8_t byte, const td_theme_t *t);
+
+/* -------------------------------------------------------------------------
+ * Side-by-side binary comparison (src/diff.c)
+ * ------------------------------------------------------------------------- */
+typedef struct {
+    size_t compared;
+    size_t diffs;
+    bool   has_first;
+    size_t first_off;
+} td_diff_stats_t;
+
+#define TD_DIFF_DEFAULT_COLS 8
+#define TD_DIFF_CHANGE_LIST_MAX 32
+
+/* Compare up to max_compare bytes (SIZE_MAX for all). A missing byte on
+ * either side counts as a difference. */
+void td_diff_analyze(const uint8_t *a, size_t alen,
+                     const uint8_t *b, size_t blen,
+                     size_t max_compare, td_diff_stats_t *out);
+
+int td_diff_dump(const td_buf_t *a, const td_buf_t *b, const td_opts_t *o,
+                 const td_theme_t *t, FILE *out);
+
+/* -------------------------------------------------------------------------
+ * Shannon entropy analysis (src/entropy.c)
+ * ------------------------------------------------------------------------- */
+#define TD_ENTROPY_DEFAULT_BLOCK 256
+#define TD_ENTROPY_BAR_CELLS 32
+
+double td_entropy_bits(const uint8_t *p, size_t n);
+
+int td_entropy_dump(const td_buf_t *b, const td_opts_t *o,
+                    const td_theme_t *t, FILE *out);
+
+/* Build a sparkline of at most `cells` characters. Each cell shows the
+ * highest block entropy it covers, so hot regions survive downsampling.
+ * Returns 0 on success; writes an empty string for empty input. */
+int td_entropy_sparkline(const td_buf_t *b, size_t block, size_t cells,
+                         bool unicode, char *out, size_t out_size,
+                         double *min_out, double *avg_out, double *max_out);
 
 /* -------------------------------------------------------------------------
  * Self-contained ELF32/ELF64 parser (src/elf.c)

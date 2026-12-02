@@ -117,6 +117,22 @@ static void tui_build_overview(td_tui_t *s) {
     FILE *f = open_memstream(&mem, &len);
     if (!f) return;
 
+    if (s->buf->len > 0) {
+        size_t block = s->opts->entropy_block ? s->opts->entropy_block
+                                              : TD_ENTROPY_DEFAULT_BLOCK;
+        int cols = s->tty.cols > 20 ? s->tty.cols : 80;
+        size_t cells = cols > 50 ? (size_t)(cols - 39) : 10;
+        if (cells > 64) cells = 64;
+        char spark[192];
+        double emin = 0.0, eavg = 0.0, emax = 0.0;
+        if (td_entropy_sparkline(s->buf, block, cells, !s->theme.linux_vt,
+                                 spark, sizeof(spark), &emin, &eavg, &emax) == 0) {
+            fprintf(f, "%sEntropy:%s %s  %.1f-%.1f b/B, avg %.1f (%zu B)\n",
+                    s->theme.c_bold, s->theme.c_reset, spark,
+                    emin, emax, eavg, block);
+        }
+    }
+
     if (s->core && s->core->valid) {
         td_core_print_summary(s->buf, s->elf, s->core, s->opts, &s->theme, f);
     } else if (s->elf && s->elf->valid) {
@@ -463,8 +479,18 @@ static void draw_hex_view(td_tui_t *s, FILE *f, int rows, int cols) {
     bool has_va = (s->elf && s->elf->valid &&
                    td_elf_offset_to_vaddr(s->elf, s->hex_cursor, &va, &sec));
 
-    fprintf(f, "\033[%d;1H\033[2K%sInspector [%s]%s  off=0x%zx",
-            insp_row + 1, t->c_bold, s->big_endian ? "BE" : "LE", t->c_reset, s->hex_cursor);
+    size_t eblock = s->opts->entropy_block ? s->opts->entropy_block
+                                           : TD_ENTROPY_DEFAULT_BLOCK;
+    size_t estart = (s->hex_cursor / eblock) * eblock;
+    double entropy = 0.0;
+    if (estart < s->buf->len) {
+        size_t elen = (s->buf->len - estart < eblock) ? (s->buf->len - estart) : eblock;
+        entropy = td_entropy_bits(s->buf->data + estart, elen);
+    }
+
+    fprintf(f, "\033[%d;1H\033[2K%sInspector [%s]%s  off=0x%zx  H=%.2f",
+            insp_row + 1, t->c_bold, s->big_endian ? "BE" : "LE", t->c_reset,
+            s->hex_cursor, entropy);
     if (has_va) {
         fprintf(f, "  vaddr=%s0x%llx%s", t->c_addr, (unsigned long long)va, t->c_reset);
         if (sec) fprintf(f, " (%s)", sec);
