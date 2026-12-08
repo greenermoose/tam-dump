@@ -13,12 +13,16 @@ core dump triagers, and TUI hex inspectors.
   printable ASCII cyan, whitespace/control green, non-ASCII yellow) and
   `--border=auto|unicode|ascii|none` with `TERM=linux` ASCII fallback.
 
-## ELF and disassembly (objdump, llvm-objdump, readelf)
+## ELF and disassembly (objdump, llvm-objdump, readelf, nm)
 - **Adopt:** Unified ELF header, security flags (PIE/NX/RELRO), program
   headers, sections, symbols, dynamic tags, relocations, and notes.
 - **Adopt:** Disassembly with Intel/AT&T toggle (`-M intel|att`), raw
   bytes toggle (`--no-show-raw-insn`), symbol resolution, and
   control-flow jump arrows (`--visualize-jumps`).
+- **Consider (PH06):** nm-style symbol inspection: full symbol details,
+  defined/undefined/dynamic filters, sort/selection controls, stable
+  machine-friendly output for pipelines, and an interactive TUI symbol
+  browser that jumps to hex/disassembly.
 - **Reject:** `libbfd`, `libelf`, `libdw`, and `capstone` external
   dependencies — keep `tam-dump` pure C17 + libc + `libtam`.
 

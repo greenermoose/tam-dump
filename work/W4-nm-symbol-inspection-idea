@@ -1,0 +1,34 @@
+W4 NM SYMBOL INSPECTION IDEA
+
+Date: 2026-12-07
+AI harness: opencode 2.4.3
+AI model: beam-free
+Authorship: AI-assisted
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Add nm to the list of ideas for tam-dump. I'd like to be able to
+  use tam-dump to inspect binaries interactively and get full details from
+  them, but also use it in a pipeline."
+  Fred: "Yes, please also propose a future symbol-inspection milestone."
+
+DONE
+
+  - Added ideas/nm.md (GNU/LLVM nm starter notes) with consider/reject
+    verdicts for full symbol details, filters/sort, stable pipeline
+    output, and a TUI symbol browser that jumps to hex/disassembly.
+  - Updated ideas/synthesis.md and ideas/README-ideas to include nm.
+  - Added plans/P06-symbol-inspection.md proposing PH06 (0.6.0) for
+    nm-style symbol inspection in CLI/pipeline and TUI modes.
+  - Updated ROADMAP.md to record PH06 as proposed.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - Fred decides whether PH06 scope/order is right (after PH05) and picks
+    the first machine-friendly symbol output format when implementation
+    starts.

@@ -17,6 +17,11 @@ STATE
   PTY tests for xterm-256color and TERM=linux, and idol-check pass.
   Links libc, libm, and static libtam.a.
 
+  Recorded nm (GNU/LLVM) as an idea and proposed PH06 (0.6.0) for
+  nm-style symbol inspection: full symbol details, filters/sort, stable
+  pipeline output, and a TUI symbol browser that jumps to hex/disassembly
+  (W4).
+
 NEXT
 
   1. Fred dogfoods 0.5.0 in tam-last and on a Linux kernel VT

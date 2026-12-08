@@ -56,6 +56,7 @@ IN THIS REPOSITORY
   hexdump.md            util-linux / BSD hexdump
   xxd.md                Vim xxd hex and reverse dumper
   readelf-elfutils.md   readelf and eu-readelf ELF/core inspection
+  nm.md                 GNU/LLVM nm symbol listing and pipeline-friendly symbol views
   hexyl.md              semantic byte coloring and border styles
   tui-hex-inspectors.md hxedit, dhex, bvi, and live data inspectors
   radare2-gdb-core.md   core dump triage and vaddr navigation
