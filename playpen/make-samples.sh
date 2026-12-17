@@ -4,7 +4,7 @@
 set -eu
 dir=$(cd "$(dirname "$0")" && pwd)
 
-luajit "$dir/make-sample-binaries.lua" "$dir"
+"${LUA:-lua}" "$dir/make-sample-binaries.lua" "$dir"
 
 # 2. Sample ELF binary (compiled from small C program with loops & branches)
 cat > "$dir/.sample_src.c" <<'EOF'

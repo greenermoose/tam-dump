@@ -3,9 +3,13 @@ WHATNOW
 What tam-dump is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-04, with W3
+Updated: 2026-12-17, with W5
 
 STATE
+
+  Ported playpen/make-samples.sh from LuaJIT to Lua 5.5 (W5); sample
+  binaries match byte-for-byte under stock /usr/bin/lua 5.5.1 and
+  tam-moon 0.7.0 (default: lua).
 
   Ported the playpen binary fixture generator to LuaJIT.
   Compared all three sample binaries byte for byte.

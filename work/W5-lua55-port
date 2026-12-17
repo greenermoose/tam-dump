@@ -1,0 +1,31 @@
+W5 PORT TAM-DUMP PLAYPEN GENERATOR FROM LUAJIT TO LUA 5.5
+
+Date: 2026-12-17
+AI harness: Antigravity
+AI model: gemini-4-neon
+Commits: the commit that adds this record
+Continues: W4
+Transcript: Retained privately by the author.
+
+
+GUIDANCE
+
+  Port tam-dump's playpen sample generator launcher from LuaJIT 2.1 to
+  Lua 5.5 so playpen/make-sample-binaries.lua runs unchanged under stock
+  lua 5.5.1 and tam-moon 0.7.0.
+
+
+DONE
+
+  - Updated playpen/make-samples.sh to invoke "${LUA:-lua}" instead of
+    luajit.
+  - Rollback revision: cec098a.
+
+
+VERIFIED
+
+  - Generated playpen binaries into scratch directories with luajit
+    (baseline), /usr/bin/lua 5.5.1, and tam-moon 0.7.0: diff -qr
+    byte-for-byte identical across all three.
+  - sh -n playpen/make-samples.sh clean; find-51-habits: 0 sure hits;
+    0 active luajit references outside work/ and AI-BLAME.md.
