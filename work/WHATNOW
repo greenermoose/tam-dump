@@ -3,9 +3,13 @@ WHATNOW
 What tam-dump is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-17, with W5
+Updated: 2026-12-18, with W6
 
 STATE
+
+  Adopted tam-idol 1.8.1 standard (W6): added tools/make-timer.lua,
+  wired Makefile targets to the 1.8.0 Make script timing standard, and
+  updated README and keys/README-keys.
 
   Ported playpen/make-samples.sh from LuaJIT to Lua 5.5 (W5); sample
   binaries match byte-for-byte under stock /usr/bin/lua 5.5.1 and

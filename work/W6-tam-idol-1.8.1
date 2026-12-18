@@ -1,0 +1,18 @@
+W6: Adopt tam-idol 1.8.1 standard
+
+Date: 2026-12-18
+Branch: dev
+
+Summary:
+- Copied tools/make-timer.lua from tam-idol (executable) and wired
+  Makefile to the tam-idol 1.8.0 Make script standard (LUA ?= lua,
+  TIMING ?= 1, export TIMING, RUN_SESSION/RUN_STAGE with + on session
+  and sub-make calls) across all, check, test, sanitize, install,
+  uninstall, and clean.
+- Updated README and keys/README-keys to reference tam-idol 1.8.1.
+- Kept program VERSION unchanged (0.5.0).
+
+Verification:
+- tam-idol/tools/idol-check tam-dump: follows the tam-idol 1.8.1 standard.
+- make, make TIMING=0 all, and make test (unit, PTY, and CLI tests)
+  passed.
