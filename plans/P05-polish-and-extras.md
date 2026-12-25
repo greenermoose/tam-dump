@@ -1,6 +1,6 @@
-# P05: Binary diff, entropy, DWARF, and rebinding (0.5.0-0.5.3)
+# P05: Binary diff, entropy, DWARF, and rebinding (0.5.0-0.5.4)
 
-Status: In progress (0.5.0, 2026-12-02)
+Status: In progress (0.5.1, 2026-12-25)
 
 ## Goal
 
@@ -12,9 +12,10 @@ while keeping zero third-party dependencies.
 | Version | Scope | Status |
 | --- | --- | --- |
 | **0.5.0** | Side-by-side binary diff and per-block Shannon entropy | Done (2026-12-02) |
-| **0.5.1** | Self-contained DWARF `.debug_line` decoder for `file:line` annotations | Planned |
-| **0.5.2** | AArch64 disassembler backend alongside x86_64 | Planned |
-| **0.5.3** | User `keymap.ini` rebinding via `libtam`'s key name parser | Planned |
+| **0.5.1** | Fix the PTY test hang; the program is unchanged | Done (2026-12-25) |
+| **0.5.2** | Self-contained DWARF `.debug_line` decoder for `file:line` annotations | Planned |
+| **0.5.3** | AArch64 disassembler backend alongside x86_64 | Planned |
+| **0.5.4** | User `keymap.ini` rebinding via `libtam`'s key name parser | Planned |
 
 A patch release may complete planned phase work (decision 2026-12-02),
 because P05 bundles five independent features.
@@ -53,12 +54,12 @@ because P05 bundles five independent features.
 - Links `libm` for `log2`; this is a standard system library, not a
   third-party dependency.
 
-## Scope after 0.5.0
+## Scope after 0.5.1
 
-- 0.5.1: self-contained DWARF `.debug_line` decoder for `file:line`
+- 0.5.2: self-contained DWARF `.debug_line` decoder for `file:line`
   annotations.
-- 0.5.2: AArch64 disassembler backend alongside x86_64.
-- 0.5.3: user `keymap.ini` rebinding through `libtam`'s key name parser.
+- 0.5.3: AArch64 disassembler backend alongside x86_64.
+- 0.5.4: user `keymap.ini` rebinding through `libtam`'s key name parser.
 
 ## Acceptance checks
 

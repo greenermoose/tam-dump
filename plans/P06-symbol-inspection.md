@@ -67,7 +67,7 @@ full "inspect this binary's symbols" tool:
 - No external `nm`/`objdump`/`readelf` subprocesses.
 - No `libbfd`, `libelf`, `libdw`, or demangler library dependency.
 - No DWARF type/signature recovery in this phase (DWARF line info remains
-  PH05 0.5.1 work).
+  PH05 0.5.2 work).
 - No symbol editing/relocation/patching; TUI remains read-only.
 
 ## Acceptance checks (for implementation later)

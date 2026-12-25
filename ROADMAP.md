@@ -4,7 +4,7 @@
 the best features of `objdump`, `hexdump`, `xxd`, `readelf`, and `hexyl`
 for `tam-last` and the Linux kernel VT (`TERM=linux`).
 
-- **Current version:** `0.5.0` (branch `dev`)
+- **Current version:** `0.5.1` (branch `dev`)
 - **Progress:** 4 of 6 phases done (PH01–PH04). PH05 in progress; PH06 proposed.
 - **Versioning:** Minor bumps open a phase; patch bumps deliver its
   planned slices and fix defects within it.
@@ -17,7 +17,7 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 | **PH02** | 0.2.0 | Self-contained ELF32/ELF64 parser and x86_64 disassembler with jump arrows | [P02-elf-and-disassembly.md](plans/P02-elf-and-disassembly.md) | Done (2026-11-30) |
 | **PH03** | 0.3.0 | Core dump (`ET_CORE`) triage, register/note decoding, and stack walk | [P03-core-dumps.md](plans/P03-core-dumps.md) | Done (2026-11-30) |
 | **PH04** | 0.4.0 | Interactive read-only TUI for `tam-last` and kernel VT (`TERM=linux`) | [P04-interactive-tui.md](plans/P04-interactive-tui.md) | Done (2026-11-30) |
-| **PH05** | 0.5.0–0.5.3 | Binary diff, entropy sparklines, DWARF line info, AArch64 disassembly, and user keymaps | [P05-polish-and-extras.md](plans/P05-polish-and-extras.md) | In progress (0.5.0) |
+| **PH05** | 0.5.0–0.5.4 | Binary diff, entropy sparklines, DWARF line info, AArch64 disassembly, and user keymaps | [P05-polish-and-extras.md](plans/P05-polish-and-extras.md) | In progress (0.5.1) |
 | **PH06** | 0.6.0 (proposed) | Symbol inspection (`nm`-style) for interactive use and pipelines | [P06-symbol-inspection.md](plans/P06-symbol-inspection.md) | Proposed |
 
 ## Decided
@@ -32,7 +32,8 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 - **2026-12-02 — PH05 delivered in patch slices:** P05 bundled five
   independent features, so a patch release may now complete planned
   phase work: 0.5.0 binary diff and entropy, 0.5.1 DWARF line info,
-  0.5.2 AArch64 disassembly, and 0.5.3 `keymap.ini` bindings.
+  0.5.2 AArch64 disassembly, and 0.5.3 `keymap.ini` bindings. The test
+  fix took 0.5.1 on 2026-12-25, so the last three moved up by one.
 
 ## Phases and milestones
 
@@ -60,14 +61,15 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 | --- | --- | --- |
 | **0.4.0** | 4-view read-only TUI (`libtam` `tam_tty`/`tam_key`/`tam_pager`), live data inspector, cross-view `Enter`/`Backspace` navigation, search/goto/OSC 52 copy, `TERM=linux` 16-color ASCII fallback, and PTY tests | Done (2026-11-30) |
 
-### Phase PH05: Binary diff, entropy, DWARF, and rebinding (0.5.0–0.5.3) — [P05-polish-and-extras.md](plans/P05-polish-and-extras.md)
+### Phase PH05: Binary diff, entropy, DWARF, and rebinding (0.5.0–0.5.4) — [P05-polish-and-extras.md](plans/P05-polish-and-extras.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.5.0** | Side-by-side `--diff` and per-block Shannon entropy bars/sparklines in CLI and TUI | Done (2026-12-02) |
-| **0.5.1** | Self-contained DWARF `.debug_line` decoding for `file:line` annotations | Planned |
-| **0.5.2** | AArch64 disassembler backend alongside x86_64 | Planned |
-| **0.5.3** | User `keymap.ini` rebinding through `libtam`'s key name parser | Planned |
+| **0.5.1** | Fix the PTY test hang; the program is unchanged | Done (2026-12-25) |
+| **0.5.2** | Self-contained DWARF `.debug_line` decoding for `file:line` annotations | Planned |
+| **0.5.3** | AArch64 disassembler backend alongside x86_64 | Planned |
+| **0.5.4** | User `keymap.ini` rebinding through `libtam`'s key name parser | Planned |
 
 ### Phase PH06: Symbol inspection for interactive use and pipelines (0.6.0, proposed) — [P06-symbol-inspection.md](plans/P06-symbol-inspection.md)
 

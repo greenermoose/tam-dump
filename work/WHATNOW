@@ -3,9 +3,14 @@ WHATNOW
 What tam-dump is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-18, with W6
+Updated: 2026-12-25, with W7
 
 STATE
+
+  0.5.1 fixes the PTY test, which could hang when Esc and q reached
+  tam-dump together and were read as Alt+Q. It now sends each key once
+  the screen shows the last one took effect (W7). The program is
+  unchanged from 0.5.0.
 
   Adopted tam-idol 1.8.1 standard (W6): added tools/make-timer.lua,
   wired Makefile targets to the 1.8.0 Make script timing standard, and
@@ -38,13 +43,13 @@ NEXT
      playpen/sample.bin; build/tam-dump playpen/sample.bin and confirm
      the Overview shows Entropy and the Hex inspector shows H=.
      Done when Fred is satisfied with diff readability and VT output.
-  2. PH05 0.5.1: self-contained DWARF .debug_line decoding for
+  2. PH05 0.5.2: self-contained DWARF .debug_line decoding for
      file:line annotations in disassembly/TUI. See
      plans/P05-polish-and-extras.md. Add focused tests and fixtures.
-  3. PH05 0.5.2: AArch64 disassembler backend alongside x86_64,
+  3. PH05 0.5.3: AArch64 disassembler backend alongside x86_64,
      selected by ELF machine or explicit option as planned. Keep
      zero third-party dependencies and bounds-checked decoding.
-  4. PH05 0.5.3: user keymap.ini rebinding through libtam key name
+  4. PH05 0.5.4: user keymap.ini rebinding through libtam key name
      parsing. Update keys/keybindings.md and PTY/CLI coverage.
 
 WAITING FOR FRED

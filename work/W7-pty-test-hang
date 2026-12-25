@@ -1,0 +1,43 @@
+W7: Fix the PTY test hang (0.5.1)
+
+Date: 2026-12-25
+Branch: dev
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "Find and fix the tam-dump hang"
+
+CAUSE
+
+  The test sent Esc, waited for 50 ms of silence, then sent q. tam-dump
+  also waits 50 ms before it treats Esc as a key of its own. When q won
+  that race, the two bytes were read as Alt+Q. tam-dump ignores Alt+Q
+  while the guidance is open, so it kept waiting for a key and the test
+  waited for it to exit.
+
+  Sending Esc and q in one write gave the same hang every time. A full
+  terminal buffer was ruled out: q still quit when nothing read the
+  output.
+
+DONE
+
+  tests/test_pty.c sends each key only after the screen shows that the
+  last one took effect. After Esc it waits for the Structure view. A
+  30-second limit only reports a failure: it names what was missing,
+  stops tam-dump and exits 1. The program is unchanged.
+
+VERIFIED
+
+  On a 16-thread computer, 8 tests at a time, against the 0.5.0 program:
+  - Old test: 1 of 80 runs hung when idle. All 24 hung with two busy
+    loops for each thread.
+  - New test: 400 of 400 passed when idle, and 400 of 400 under that
+    load.
+  - A copy of the test that never sends q fails with "q did not quit".
+  - make test, make sanitize and tam-idol/tools/idol-check pass.
+
+FAILED
+
+  Nothing else.
