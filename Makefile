@@ -37,24 +37,15 @@ B ?= build
 PKG_CONFIG ?= pkg-config
 VERSION := $(shell tr -d '[:space:]' < VERSION)
 
-LIBTAM_MIN = 0.20.7
+LIBTAM_MIN = 0.50.0
 export PKG_CONFIG_PATH := $(HOME)/.local/lib/pkgconfig$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
 ifeq ($(filter clean _clean uninstall _uninstall,$(MAKECMDGOALS)),)
-LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam 2>/dev/null && test -r "$(HOME)/.local/include/tam_key.h" && echo yes)
-ifneq ($(LIBTAM_OK),)
-LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam)
-LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam)
-else ifneq ($(wildcard ../libtam/build/libtam.a),)
-LIBTAM_CFLAGS := -I../libtam/include
-LIBTAM_LIBS := ../libtam/build/libtam.a
-else
-LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam 2>/dev/null && echo yes)
+LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam-tui 2>/dev/null && echo yes)
 ifeq ($(LIBTAM_OK),)
-$(error tam-dump needs libtam $(LIBTAM_MIN) or later; install it, or build ../libtam)
+$(error tam-dump needs libtam $(LIBTAM_MIN) or later with libtam-tui; install it, or add its pkg-config directory to PKG_CONFIG_PATH)
 endif
-LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam)
-LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam)
-endif
+LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam-tui)
+LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam-tui)
 endif
 
 CFLAGS ?= -O2 -g

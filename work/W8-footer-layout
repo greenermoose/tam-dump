@@ -1,0 +1,17 @@
+W8-footer-layout (0.5.2)
+
+Date: 2026-12-27
+Branch: dev
+Version: 0.5.2
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  "Make tam-clif and tam-dump follow the new footer rule."
+
+DONE
+
+  - Keys, then position and path, then "tam-dump vX.Y.Z".
+  - The guide is listed as Ctrl+G: plain g is still goto.
+  - make test passes.

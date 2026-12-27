@@ -1,6 +1,7 @@
 #include "tam_dump.h"
 
 #include <tam_key.h>
+#include <tam_tui.h>
 #include <tam_pager.h>
 #include <tam_tty.h>
 
@@ -605,13 +606,7 @@ static void draw_footer(const td_tui_t *s, FILE *f, int rows, int cols) {
         return;
     }
 
-    char footer[256];
-    tam_pager_footer_t pf;
-    memset(&pf, 0, sizeof(pf));
-    pf.label = s->status_msg[0] ? s->status_msg : (s->buf->path ? s->buf->path : "<stdin>");
-    pf.version = TAM_DUMP_VERSION;
-    pf.total_known = true;
-    pf.has_attn = true;
+    struct { size_t attn_line, top_line, bot_line, total_lines; } pf = {0};
     if (s->view == TD_VIEW_HEX) {
         pf.attn_line = (s->hex_cursor / 16) + 1;
         pf.top_line = s->hex_top_row + 1;
@@ -637,7 +632,20 @@ static void draw_footer(const td_tui_t *s, FILE *f, int rows, int cols) {
         pf.bot_line = pf.top_line + (size_t)(rows > 3 ? rows - 4 : 0);
         if (pf.bot_line > pf.total_lines) pf.bot_line = pf.total_lines;
     }
-    tam_pager_format_footer(footer, sizeof(footer), cols, &pf);
+    char state[1200];
+    snprintf(state, sizeof(state), "L%zu %zu-%zu/%zu  %s",
+             pf.attn_line, pf.top_line, pf.bot_line, pf.total_lines,
+             s->status_msg[0] ? s->status_msg : (s->buf->path ? s->buf->path : "<stdin>"));
+    const tam_tui_status_t status = {
+        .left = state,
+        .hints = "Ctrl+G Guide  q Quit  / find  g goto",
+        .name = "tam-dump",
+        .version = TAM_DUMP_VERSION,
+    };
+    char footer[4096];
+    if (tam_tui_status_format(footer, sizeof(footer), cols, &status,
+            s->theme.linux_vt ? TAM_TUI_CHARS_ASCII : TAM_TUI_CHARS_AUTO) == 0)
+        footer[0] = '\0';
     fprintf(f, "%s%s%s", tam_pager_attention_sgr(s->theme.linux_vt), footer, s->theme.c_reset);
 }
 
