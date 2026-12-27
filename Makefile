@@ -46,6 +46,8 @@ $(error tam-dump needs libtam $(LIBTAM_MIN) or later with libtam-tui; install it
 endif
 LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam-tui)
 LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam-tui)
+# Relink when an installed static library changes.
+LIBTAM_ARCHIVES := $(shell $(PKG_CONFIG) --variable=archives libtam-tui)
 endif
 
 CFLAGS ?= -O2 -g
@@ -71,14 +73,17 @@ all:
 _all:
 	+@$(RUN_STAGE) "Build tam-dump" $(MAKE) $(PAR) --no-print-directory $(B)/tam-dump
 
-$(B)/%.o: src/%.c VERSION Makefile
+# These two print the version.
+$(addprefix $(B)/,main.o tui.o): VERSION
+
+$(B)/%.o: src/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(B)/tam-dump: $(MAIN_OBJ) $(CORE_OBJS)
+$(B)/tam-dump: $(MAIN_OBJ) $(CORE_OBJS) $(LIBTAM_ARCHIVES)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIN_OBJ) $(CORE_OBJS) $(LIBS)
 
-$(B)/tests/%: tests/%.c $(CORE_OBJS)
+$(B)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM_ARCHIVES)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBS)
 

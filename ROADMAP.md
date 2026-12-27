@@ -4,7 +4,7 @@
 the best features of `objdump`, `hexdump`, `xxd`, `readelf`, and `hexyl`
 for `tam-last` and the Linux kernel VT (`TERM=linux`).
 
-- **Current version:** `0.5.3` (branch `dev`)
+- **Current version:** `0.5.4` (branch `dev`)
 - **Progress:** 4 of 6 phases done (PH01–PH04). PH05 in progress; PH06 proposed.
 - **Versioning:** Minor bumps open a phase; patch bumps deliver its
   planned slices and fix defects within it.
@@ -34,6 +34,8 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
   phase work: 0.5.0 binary diff and entropy, 0.5.1 DWARF line info,
   0.5.2 AArch64 disassembly, and 0.5.3 `keymap.ini` bindings. The test
   fix took 0.5.1 on 2026-12-25, so the last three moved up by one.
+  Shared interface work and shorter rebuilds (0.5.4, 2026-12-27) used
+  the next numbers too, so the planned rows need new ones.
 
 ## Phases and milestones
 

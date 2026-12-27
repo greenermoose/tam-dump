@@ -3,9 +3,12 @@ WHATNOW
 What tam-dump is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-25, with W7
+Updated: 2026-12-27, with W10
 
 STATE
+
+  0.5.4 on dev (W10): shorter rebuilds. The program is unchanged. Not
+  installed.
 
   0.5.3 on dev (W9): g opens the guide. Not installed, not tried by Fred.
 
