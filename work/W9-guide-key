@@ -1,0 +1,18 @@
+W9-guide-key (0.5.3)
+
+Date: 2026-12-27
+Branch: dev
+Version: 0.5.3
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  "make g open the guide in tam-dump and tam-clif"
+  "j can be \"jump to\""
+
+DONE
+
+  - g or Ctrl+G opens the guide; q closes it before it quits.
+  - j is jump to (was g). It is not available for moving down.
+  - make test passes.

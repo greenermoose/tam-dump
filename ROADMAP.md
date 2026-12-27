@@ -4,7 +4,7 @@
 the best features of `objdump`, `hexdump`, `xxd`, `readelf`, and `hexyl`
 for `tam-last` and the Linux kernel VT (`TERM=linux`).
 
-- **Current version:** `0.5.2` (branch `dev`)
+- **Current version:** `0.5.3` (branch `dev`)
 - **Progress:** 4 of 6 phases done (PH01–PH04). PH05 in progress; PH06 proposed.
 - **Versioning:** Minor bumps open a phase; patch bumps deliver its
   planned slices and fix defects within it.

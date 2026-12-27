@@ -580,10 +580,10 @@ static void draw_help_overlay(const td_tui_t *s, FILE *f, int rows) {
         "  Ctrl+Home / Ctrl+End   Top / bottom (Alt+< / Alt+> on TERM=linux)",
         "  Enter / Backspace      Follow section/symbol/mapping; return in history",
         "  Ctrl+F or / , n / N    Find hex (0x...) or ASCII text; next / prev",
-        "  g                      Goto offset (0x100), @vaddr, or symbol name",
+        "  j                      Jump to offset (0x100), @vaddr, or symbol name",
         "  e / M / R              Toggle LE/BE (Hex), Intel/AT&T & raw bytes (Disasm)",
         "  Ctrl+C                 Copy current offset/line via OSC 52",
-        "  Ctrl+G / Escape        Toggle this guidance / cancel prompt",
+        "  g / Ctrl+G             This guide; g, Escape or q closes it",
         "  Ctrl+L / Ctrl+P        Redraw screen / Pause (suspend)",
         "  Ctrl+Q or q            Quit tam-dump"
     };
@@ -600,7 +600,7 @@ static void draw_help_overlay(const td_tui_t *s, FILE *f, int rows) {
 static void draw_footer(const td_tui_t *s, FILE *f, int rows, int cols) {
     fprintf(f, "\033[%d;1H\033[2K", rows);
     if (s->in_prompt) {
-        const char *label = (s->prompt_kind == 'g') ? "Goto (0xOff | @vaddr | sym): "
+        const char *label = (s->prompt_kind == 'g') ? "Jump to (0xOff | @vaddr | sym): "
                                                     : "Find (ASCII or 0xHEX): ";
         fprintf(f, "%s%s%s%s", s->theme.c_bold, label, s->theme.c_reset, s->prompt_buf);
         return;
@@ -638,7 +638,7 @@ static void draw_footer(const td_tui_t *s, FILE *f, int rows, int cols) {
              s->status_msg[0] ? s->status_msg : (s->buf->path ? s->buf->path : "<stdin>"));
     const tam_tui_status_t status = {
         .left = state,
-        .hints = "Ctrl+G Guide  q Quit  / find  g goto",
+        .hints = "g Guide  q Quit  / find  j jump",
         .name = "tam-dump",
         .version = TAM_DUMP_VERSION,
     };
@@ -714,14 +714,21 @@ static bool handle_key(td_tui_t *s, const tam_key_event_t *ev) {
 
     s->status_msg[0] = '\0';
 
+    if (s->show_help && ev->type == TAM_KEY_CHAR && ev->mods == 0 && ev->codepoint == 'q') {
+        s->show_help = false;
+        return true;
+    }
+
     /* Quit: Ctrl+Q or q */
     if ((ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) && (ev->codepoint == 'q' || ev->codepoint == 'Q')) ||
         (ev->type == TAM_KEY_CHAR && ev->mods == 0 && ev->codepoint == 'q')) {
         return false;
     }
 
-    /* Guidance: Ctrl+G */
-    if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) && (ev->codepoint == 'g' || ev->codepoint == 'G')) {
+    /* Guidance: g or Ctrl+G */
+    if (ev->type == TAM_KEY_CHAR &&
+        (((ev->mods & TAM_MOD_CTRL) && (ev->codepoint == 'g' || ev->codepoint == 'G')) ||
+         (ev->mods == 0 && ev->codepoint == 'g'))) {
         s->show_help = !s->show_help;
         return true;
     }
@@ -753,8 +760,8 @@ static bool handle_key(td_tui_t *s, const tam_key_event_t *ev) {
         s->prompt_buf[0] = '\0';
         return true;
     }
-    /* Goto: g */
-    if (ev->type == TAM_KEY_CHAR && ev->mods == 0 && ev->codepoint == 'g') {
+    /* Jump to: j */
+    if (ev->type == TAM_KEY_CHAR && ev->mods == 0 && ev->codepoint == 'j') {
         s->in_prompt = true;
         s->prompt_kind = 'g';
         s->prompt_len = 0;

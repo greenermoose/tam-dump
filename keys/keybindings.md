@@ -42,7 +42,8 @@ both universal `Ctrl` bindings and read-only single-key shortcuts apply.
 | `Backspace` | `jump-back` | Return to previous location in jump history |
 | `/` | `find` | Alias for `Ctrl+F` |
 | `n` / `N` | `find-next` / `find-prev` | Next / previous search match |
-| `g` | `goto` | Go to file offset (`0x100`), virtual address (`@0x401000`), or symbol name |
+| `g` | `guidance` | Open or close the guide (alias for `Ctrl+G`) |
+| `j` | `goto` | Jump to file offset (`0x100`), virtual address (`@0x401000`), or symbol name |
 | `e` | `toggle-endian` | Toggle Little-Endian / Big-Endian in Live Data Inspector |
 | `M` | `toggle-syntax` | Toggle Intel / AT&T disassembly syntax |
 | `R` | `toggle-raw-insn` | Toggle raw instruction bytes in Disassembly view |

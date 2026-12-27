@@ -106,6 +106,14 @@ static void run_pty_session(const char *bin, const char *target, const char *ter
      * only then: the two bytes read together are Alt+Q, which does not quit. */
     send_key(&s, '\x1b');
     wait_for(&s, "Sub-table");
+    send_key(&s, 'g');      /* plain g is the guide too; q closes it */
+    wait_for(&s, "tam-dump keybindings");
+    send_key(&s, 'q');
+    wait_for(&s, "Sub-table");
+    send_key(&s, 'j');      /* jump to */
+    wait_for(&s, "Jump to");
+    send_key(&s, '\x1b');
+    wait_for(&s, "g Guide");    /* the footer returns once the prompt is gone */
     send_key(&s, 'q');
     long long deadline = now_ms() + FAIL_AFTER_MS;
     while (read_more(&s, deadline, "q did not quit")) {}
