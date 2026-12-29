@@ -1,0 +1,32 @@
+W11-shared-interface (0.5.5)
+
+Date: 2026-12-29
+Branch: dev
+Version: 0.5.5
+AI harness: agy (Antigravity)
+AI model: Gemini Neon (Medium)
+
+GUIDANCE
+
+  Tamlinux 0.9.4 slice NB22: port tam-dump to the shared libtam-tui
+  interface, open other files through tam-open (Ctrl+O), support --binds
+  and K95 keyboard + mouse controls, and record key migrations (D97).
+
+DONE
+
+  - Added src/binds.c with one tam_tui_action_t table driving keys,
+    hints, menus, help, user key files, live reload, and --binds.
+  - Rewrote src/tui.c on libtam-tui (tam_tui_open, tam_tui_title,
+    tam_tui_tabs, tam_tui_split, tam_tui_list_draw, tam_tui_view_draw,
+    tam_tui_buttons, tam_tui_status, tam_tui_prompt, tam_tui_menu,
+    tam_tui_help), removing all raw ANSI frame drawing and tam_pager.h.
+  - Added Ctrl+O to open a prompted path through tam-open with
+    TAM_OPEN_HOLD=1 inside tam_tui_suspend/resume, returning to the same
+    view and position and reporting refusals on the status line.
+  - Wired Ctrl+U to reload regular files from disk and refresh ELF/core
+    views.
+  - Expanded tests/cli.sh (--binds) and tests/test_pty.c (keyboard,
+    mouse clicks/wheel/right-click, tam-open success and failure, and
+    TERM=linux ASCII/8-color fallback).
+  - Updated keys/keybindings.md, ROADMAP.md, VERSION (0.5.5), and
+    work/WHATNOW.

@@ -57,7 +57,7 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-Iinclude $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
 CORE_SRCS = src/io.c src/hex.c src/elf.c src/disasm.c src/core.c \
-	src/diff.c src/entropy.c src/tui.c
+	src/diff.c src/entropy.c src/binds.c src/tui.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
 TEST_NAMES = test_hex test_elf test_core test_diff test_entropy

@@ -13,6 +13,16 @@ got=$("$BIN" --version)
 "$BIN" --help | grep -q "binary, ELF, and core dump inspector" || fail "--help missing summary"
 "$BIN" --help | grep -q -- "--diff" || fail "--help missing --diff"
 "$BIN" --help | grep -q -- "--entropy" || fail "--help missing --entropy"
+"$BIN" --help | grep -q -- "--binds" || fail "--help missing --binds"
+
+# --binds
+binds=$("$BIN" --binds)
+echo "$binds" | grep -q "	guidance	" || fail "--binds missing guidance"
+echo "$binds" | grep -q "	quit	" || fail "--binds missing quit"
+echo "$binds" | grep -q "	execute	" || fail "--binds missing execute"
+echo "$binds" | grep -q "	open	" || fail "--binds missing open"
+echo "$binds" | grep -q "	goto	" || fail "--binds missing goto"
+echo "$binds" | grep -q "	find	" || fail "--binds missing find"
 
 # Plain hex round-trip via stdin
 out=$(printf 'Tamlinux\n' | "$BIN" -p)

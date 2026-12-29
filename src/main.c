@@ -52,6 +52,7 @@ static void print_help(FILE *out) {
         "      --no-color        Disable color output\n"
         "      --border=STYLE    Border style: auto, unicode, ascii, none\n"
         "      --no-tui          Force non-interactive CLI output\n"
+        "      --binds           Print effective interactive keybindings and exit\n"
         "  -V, --version         Print version and exit\n"
         "      --help            Show this help and exit\n",
         out);
@@ -91,6 +92,9 @@ int main(int argc, char **argv) {
         }
         if (!end_opts && a[0] == '-' && a[1] != '\0') {
             if (strcmp(a, "--help") == 0) { print_help(stdout); return 0; }
+            if (strcmp(a, "--binds") == 0) {
+                return td_binds_print(stdout) == 0 ? 0 : 1;
+            }
             if (strcmp(a, "--version") == 0 || strcmp(a, "-V") == 0) {
                 puts("tam-dump " TAM_DUMP_VERSION);
                 return 0;
@@ -357,8 +361,8 @@ int main(int argc, char **argv) {
             if (want_tui) {
                 td_core_t core;
                 memset(&core, 0, sizeof(core));
-                bool has_core = has_elf && td_core_parse(&buf, &elf, &core);
-                rc = td_tui_run(&buf, has_elf ? &elf : NULL, has_core ? &core : NULL, &opts);
+                if (has_elf) (void)td_core_parse(&buf, &elf, &core);
+                rc = td_tui_run(&buf, &elf, &core, &opts);
                 td_core_free(&core);
             } else {
                 rc = td_hex_dump(&buf, &opts, &theme, stdout);

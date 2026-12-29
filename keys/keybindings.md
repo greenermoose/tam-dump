@@ -11,13 +11,15 @@ both universal `Ctrl` bindings and read-only single-key shortcuts apply.
 | Key | Action | Meaning in `tam-dump` |
 | --- | --- | --- |
 | `Ctrl+C` | `copy` | Copy current hex line, disassembly line, or address via OSC 52 (internal fallback on `TERM=linux`) |
+| `Ctrl+E` | `execute` | Open the shared commands menu |
 | `Ctrl+F` | `find` | Search for ASCII text or hex byte sequence (`0x...`) |
-| `Ctrl+G` | `guidance` | Toggle the keybindings guidance overlay |
+| `Ctrl+G` | `guidance` | Open the shared keybindings guide |
 | `Ctrl+L` | `clear-screen` | Clear and redraw the screen |
+| `Ctrl+O` | `open` | Prompt for a path and open it through `tam-open`, returning to the same place |
 | `Ctrl+P` | `pause` | Suspend `tam-dump` (`tam_tty_job_stop`) and restore terminal |
 | `Ctrl+Q` | `quit` | Quit `tam-dump` |
 | `Ctrl+U` | `update` | Reload file from disk |
-| `Escape` | `cancel-mode` | Cancel active prompt, search, or guidance overlay |
+| `Escape` | `cancel` | Cancel active prompt, menu, or guide |
 
 ## Navigation and `TERM=linux` fallbacks
 
@@ -38,6 +40,7 @@ both universal `Ctrl` bindings and read-only single-key shortcuts apply.
 | `3` | `view-disasm` | Disassembly view |
 | `4` | `view-struct` | Structure view (Sections, Segments, Symbols, Mappings, Notes, Strings) |
 | `Tab` | `view-next` | Cycle to next view |
+| `Shift+Tab` | `view-prev` | Cycle to previous view |
 | `Enter` | `follow` | Jump to selected symbol, section, segment, frame, or address in Hex/Disasm |
 | `Backspace` | `jump-back` | Return to previous location in jump history |
 | `/` | `find` | Alias for `Ctrl+F` |
@@ -49,3 +52,8 @@ both universal `Ctrl` bindings and read-only single-key shortcuts apply.
 | `R` | `toggle-raw-insn` | Toggle raw instruction bytes in Disassembly view |
 | `s` | `toggle-squeeze` | Toggle duplicate-line squeezing (`*`) in Hex view |
 | `q` | `quit` | Alias for `Ctrl+Q` (read-only surface) |
+
+## Key migrations (D97)
+
+- `0.5.3`: `g` moved from jump-to to `guidance` (D357); `goto` moved to `j`.
+- `0.5.5`: `Ctrl+E` opens the shared commands menu (`execute`), `Ctrl+O` opens a file through `tam-open` (`open`), and `tam-dump --binds` prints the effective bindings loaded through `libtam-tui` (supporting user key files and live reload).

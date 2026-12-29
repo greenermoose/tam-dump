@@ -1,12 +1,18 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * tam-dump: interactive read-only TUI built on the shared libtam-tui
+ * interface (screen, tabs, splits, lists, views, prompts, menus, help,
+ * status line, and mouse).
+ */
 #include "tam_dump.h"
 
-#include <tam_key.h>
-#include <tam_tui.h>
-#include <tam_pager.h>
+#include <tam.h>
 #include <tam_tty.h>
+#include <tam_tui.h>
 
 #include <ctype.h>
 #include <elf.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,12 +35,26 @@ typedef enum {
     TD_SUB_COUNT
 } td_subtab_t;
 
+typedef enum {
+    TD_PROMPT_NONE = 0,
+    TD_PROMPT_FIND,
+    TD_PROMPT_GOTO,
+    TD_PROMPT_OPEN
+} td_prompt_t;
+
+enum {
+    TD_ROLE_OFFSET = TAM_TUI_ROLE_PROGRAM,
+    TD_ROLE_NULL,
+    TD_ROLE_ASCII,
+    TD_ROLE_SPACE,
+    TD_ROLE_CTRL,
+    TD_ROLE_HIGH
+};
+
 typedef struct {
-    char   **lines;
-    size_t   count;
-    size_t   top;
-    size_t   cursor;
-} td_textview_t;
+    char  **lines;
+    size_t  count;
+} td_lines_t;
 
 typedef struct {
     td_view_t view;
@@ -43,73 +63,83 @@ typedef struct {
 } td_hist_t;
 
 typedef struct {
-    const td_buf_t  *buf;
-    const td_elf_t  *elf;
-    const td_core_t *core;
-    td_opts_t       *opts;
-    td_theme_t       theme;
-    tam_tty_t        tty;
+    td_buf_t          *buf;
+    td_elf_t          *elf;
+    td_core_t         *core;
+    td_opts_t         *opts;
+    td_theme_t         plain_theme;
+    bool               ascii_mode;
 
-    td_view_t        view;
-    td_subtab_t      subtab;
-    bool             big_endian;
-    bool             show_help;
+    tam_tty_t          tty;
+    tam_tui_t         *tui;
+    tam_tui_actions_t *actions;
+    int                keys_fd;
 
-    /* Hex view state */
-    size_t           hex_cursor;
-    size_t           hex_top_row;
+    td_view_t          view;
+    td_subtab_t        subtab;
+    bool               big_endian;
 
-    /* Text-backed views */
-    td_textview_t    ov_tv;
-    td_textview_t    dis_tv;
+    /* List and view states owned by libtam-tui */
+    tam_tui_list_t     ov_list;
+    tam_tui_list_t     dis_list;
+    tam_tui_list_t     struct_list;
+    tam_tui_view_t     hex_view;
+    size_t             hex_cursor;
 
-    /* Structure table cursor */
-    size_t           struct_cursor;
-    size_t           struct_top;
+    /* Text-backed lines (plain, no raw ANSI escapes) */
+    td_lines_t         ov_lines;
+    td_lines_t         dis_lines;
 
     /* Jump history */
-    td_hist_t        hist[64];
-    size_t           hist_len;
+    td_hist_t          hist[64];
+    size_t             hist_len;
 
-    /* Prompt & search */
-    bool             in_prompt;
-    char             prompt_kind; /* 'f' find, 'g' goto */
-    char             prompt_buf[128];
-    size_t           prompt_len;
-    char             last_query[128];
-    char             status_msg[160];
+    /* Prompt, search, and status */
+    td_prompt_t        prompt_kind;
+    char               last_query[128];
+    char               status_msg[192];
+    bool               status_err;
+
+    /* Scratch buffers valid until the next model callback */
+    char               row_scratch[512];
+    tam_tui_span_t     hex_spans[40];
 } td_tui_t;
 
-static void tv_free(td_textview_t *tv) {
-    for (size_t i = 0; i < tv->count; i++) free(tv->lines[i]);
-    free(tv->lines);
-    memset(tv, 0, sizeof(*tv));
+static void lines_free(td_lines_t *tl) {
+    for (size_t i = 0; i < tl->count; i++) free(tl->lines[i]);
+    free(tl->lines);
+    memset(tl, 0, sizeof(*tl));
 }
 
-static void tv_load_text(td_textview_t *tv, const char *text) {
-    tv_free(tv);
+static void lines_load(td_lines_t *tl, const char *text) {
+    lines_free(tl);
     if (!text) return;
     size_t cap = 64;
-    tv->lines = malloc(cap * sizeof(char *));
-    if (!tv->lines) return;
+    tl->lines = malloc(cap * sizeof(char *));
+    if (!tl->lines) return;
 
     const char *p = text;
     while (*p) {
         const char *nl = strchr(p, '\n');
         size_t len = nl ? (size_t)(nl - p) : strlen(p);
-        if (tv->count == cap) {
+        if (tl->count == cap) {
             cap *= 2;
-            char **nlst = realloc(tv->lines, cap * sizeof(char *));
+            char **nlst = realloc(tl->lines, cap * sizeof(char *));
             if (!nlst) break;
-            tv->lines = nlst;
+            tl->lines = nlst;
         }
         char *line = malloc(len + 1);
         if (!line) break;
         memcpy(line, p, len);
         line[len] = '\0';
-        tv->lines[tv->count++] = line;
+        tl->lines[tl->count++] = line;
         p = nl ? (nl + 1) : (p + len);
     }
+}
+
+static void set_status(td_tui_t *s, bool err, const char *msg) {
+    s->status_err = err;
+    snprintf(s->status_msg, sizeof(s->status_msg), "%s", msg ? msg : "");
 }
 
 static void tui_build_overview(td_tui_t *s) {
@@ -126,28 +156,27 @@ static void tui_build_overview(td_tui_t *s) {
         if (cells > 64) cells = 64;
         char spark[192];
         double emin = 0.0, eavg = 0.0, emax = 0.0;
-        if (td_entropy_sparkline(s->buf, block, cells, !s->theme.linux_vt,
+        if (td_entropy_sparkline(s->buf, block, cells, !s->ascii_mode,
                                  spark, sizeof(spark), &emin, &eavg, &emax) == 0) {
-            fprintf(f, "%sEntropy:%s %s  %.1f-%.1f b/B, avg %.1f (%zu B)\n",
-                    s->theme.c_bold, s->theme.c_reset, spark,
-                    emin, emax, eavg, block);
+            fprintf(f, "Entropy: %s  %.1f-%.1f b/B, avg %.1f (%zu B)\n",
+                    spark, emin, emax, eavg, block);
         }
     }
 
     if (s->core && s->core->valid) {
-        td_core_print_summary(s->buf, s->elf, s->core, s->opts, &s->theme, f);
+        td_core_print_summary(s->buf, s->elf, s->core, s->opts, &s->plain_theme, f);
     } else if (s->elf && s->elf->valid) {
-        td_elf_print_header(s->elf, &s->theme, f);
+        td_elf_print_header(s->elf, &s->plain_theme, f);
         fputc('\n', f);
-        td_elf_print_phdrs(s->elf, &s->theme, f);
+        td_elf_print_phdrs(s->elf, &s->plain_theme, f);
         fputc('\n', f);
-        td_elf_print_shdrs(s->elf, &s->theme, f);
+        td_elf_print_shdrs(s->elf, &s->plain_theme, f);
         if (s->elf->dyn_count > 0) {
             fputc('\n', f);
-            td_elf_print_dynamic(s->elf, &s->theme, f);
+            td_elf_print_dynamic(s->elf, &s->plain_theme, f);
         }
     } else {
-        fprintf(f, "%sBinary Blob Overview:%s\n", s->theme.c_bold, s->theme.c_reset);
+        fprintf(f, "Binary Blob Overview:\n");
         fprintf(f, "  File:     %s\n", s->buf->path ? s->buf->path : "<stdin>");
         fprintf(f, "  Size:     %zu bytes (0x%zx)\n", s->buf->len, s->buf->len);
         size_t nulls = 0, ascii = 0;
@@ -158,12 +187,13 @@ static void tui_build_overview(td_tui_t *s) {
         }
         fprintf(f, "  Bytes:    %zu NULL, %zu printable ASCII, %zu other\n",
                 nulls, ascii, s->buf->len - nulls - ascii);
-        fputs("\n  Press 2 for Hex + Live Data Inspector, 3 for raw x86_64 Disassembly, 4 for Strings.\n", f);
+        fputs("\n  Press 2 for Hex + Live Data Inspector, 3 for raw x86_64 Disassembly, 4 for Structure.\n", f);
     }
 
     fclose(f);
-    tv_load_text(&s->ov_tv, mem);
+    lines_load(&s->ov_lines, mem);
     free(mem);
+    tam_tui_list_set(&s->ov_list, s->ov_lines.count, s->ov_list.current);
 }
 
 static void tui_build_disasm(td_tui_t *s) {
@@ -172,15 +202,17 @@ static void tui_build_disasm(td_tui_t *s) {
     FILE *f = open_memstream(&mem, &len);
     if (!f) return;
 
-    if (s->core && s->core->valid && s->core->thread_count > 0 && s->core->threads[0].has_regs) {
+    if (s->core && s->core->valid && s->core->thread_count > 0 &&
+        s->core->threads[0].has_regs) {
         uint64_t rip = s->core->threads[0].regs.rip;
         size_t rip_off = 0;
         if (td_elf_vaddr_to_offset(s->elf, rip, &rip_off)) {
             size_t back = rip_off >= 32 ? 32 : rip_off;
             size_t dlen = 256;
-            if (rip_off - back + dlen > s->buf->len) dlen = s->buf->len - (rip_off - back);
+            if (rip_off - back + dlen > s->buf->len)
+                dlen = s->buf->len - (rip_off - back);
             td_disasm_range(s->buf, s->elf, rip_off - back, dlen, rip - back,
-                            s->opts, &s->theme, rip, true, f);
+                            s->opts, &s->plain_theme, rip, true, f);
         } else {
             fprintf(f, "Crashing $rip 0x%llx is not mapped in core PT_LOAD segments.\n",
                     (unsigned long long)rip);
@@ -189,34 +221,40 @@ static void tui_build_disasm(td_tui_t *s) {
         const td_shdr_t *text = td_elf_find_section(s->elf, ".text");
         if (text && text->size > 0) {
             size_t cap = text->size > 8192 ? 8192 : (size_t)text->size;
-            fprintf(f, "%sDisassembly of .text (%zu of %llu bytes):%s\n",
-                    s->theme.c_bold, cap, (unsigned long long)text->size, s->theme.c_reset);
+            fprintf(f, "Disassembly of .text (%zu of %llu bytes):\n",
+                    cap, (unsigned long long)text->size);
             td_disasm_range(s->buf, s->elf, (size_t)text->offset, cap, text->addr,
-                            s->opts, &s->theme, 0, false, f);
+                            s->opts, &s->plain_theme, 0, false, f);
         } else {
-            td_disasm_elf(s->buf, s->elf, s->opts, &s->theme, f);
+            td_disasm_elf(s->buf, s->elf, s->opts, &s->plain_theme, f);
         }
     } else {
         size_t cap = s->buf->len > 4096 ? 4096 : s->buf->len;
-        td_disasm_range(s->buf, NULL, 0, cap, 0, s->opts, &s->theme, 0, false, f);
+        td_disasm_range(s->buf, NULL, 0, cap, 0, s->opts, &s->plain_theme, 0, false, f);
     }
 
     fclose(f);
-    tv_load_text(&s->dis_tv, mem);
+    lines_load(&s->dis_lines, mem);
     free(mem);
+    tam_tui_list_set(&s->dis_list, s->dis_lines.count, s->dis_list.current);
 }
 
-static void push_hist(td_tui_t *s) {
-    if (s->hist_len >= 64) {
-        memmove(&s->hist[0], &s->hist[1], 63 * sizeof(s->hist[0]));
-        s->hist_len = 63;
+static size_t hex_row_count(const td_tui_t *s) {
+    return (s->buf->len + 15) / 16;
+}
+
+static void hex_reveal_cursor(td_tui_t *s) {
+    size_t rows = hex_row_count(s);
+    if (rows == 0) {
+        s->hex_view.top = 0;
+        return;
     }
-    s->hist[s->hist_len++] = (td_hist_t){
-        .view = s->view,
-        .hex_off = s->hex_cursor,
-        .list_cursor = (s->view == TD_VIEW_STRUCT) ? s->struct_cursor :
-                       (s->view == TD_VIEW_DISASM ? s->dis_tv.cursor : s->ov_tv.cursor)
-    };
+    size_t cur_row = s->hex_cursor / 16;
+    size_t page = s->hex_view.page > 0 ? (size_t)s->hex_view.page : 1;
+    if (cur_row < s->hex_view.top)
+        tam_tui_view_set(&s->hex_view, rows, cur_row);
+    else if (cur_row >= s->hex_view.top + page)
+        tam_tui_view_set(&s->hex_view, rows, cur_row - page + 1);
 }
 
 static size_t struct_row_count(const td_tui_t *s) {
@@ -226,8 +264,25 @@ static size_t struct_row_count(const td_tui_t *s) {
     case TD_SUB_SYMBOLS:  return (s->elf && s->elf->valid) ? s->elf->sym_count  : 0;
     case TD_SUB_MAPPINGS: return (s->core && s->core->valid) ? s->core->mapping_count : 0;
     case TD_SUB_NOTES:    return (s->elf && s->elf->valid) ? s->elf->note_count : 0;
+    case TD_SUB_STRINGS:  return 1;
     default:              return 0;
     }
+}
+
+static void push_hist(td_tui_t *s) {
+    if (s->hist_len >= 64) {
+        memmove(&s->hist[0], &s->hist[1], 63 * sizeof(s->hist[0]));
+        s->hist_len = 63;
+    }
+    size_t cur = 0;
+    if (s->view == TD_VIEW_STRUCT) cur = s->struct_list.current;
+    else if (s->view == TD_VIEW_DISASM) cur = s->dis_list.current;
+    else if (s->view == TD_VIEW_OVERVIEW) cur = s->ov_list.current;
+    s->hist[s->hist_len++] = (td_hist_t){
+        .view = s->view,
+        .hex_off = s->hex_cursor,
+        .list_cursor = cur
+    };
 }
 
 static void jump_to_hex(td_tui_t *s, size_t off) {
@@ -236,37 +291,42 @@ static void jump_to_hex(td_tui_t *s, size_t off) {
     push_hist(s);
     s->view = TD_VIEW_HEX;
     s->hex_cursor = off;
-    s->hex_top_row = off / 16;
+    tam_tui_view_set(&s->hex_view, hex_row_count(s), off / 16);
 }
 
 static void handle_follow(td_tui_t *s) {
-    if (s->view == TD_VIEW_STRUCT) {
-        size_t idx = s->struct_cursor;
-        if (s->subtab == TD_SUB_SECTIONS && s->elf && idx < s->elf->shdr_count) {
-            jump_to_hex(s, (size_t)s->elf->shdrs[idx].offset);
-        } else if (s->subtab == TD_SUB_SEGMENTS && s->elf && idx < s->elf->phdr_count) {
-            jump_to_hex(s, (size_t)s->elf->phdrs[idx].offset);
-        } else if (s->subtab == TD_SUB_SYMBOLS && s->elf && idx < s->elf->sym_count) {
-            size_t off = 0;
-            if (td_elf_vaddr_to_offset(s->elf, s->elf->syms[idx].value, &off)) {
-                jump_to_hex(s, off);
-            } else {
-                snprintf(s->status_msg, sizeof(s->status_msg), "Symbol has no file mapping");
-            }
-        } else if (s->subtab == TD_SUB_MAPPINGS && s->core && idx < s->core->mapping_count) {
-            size_t off = 0;
-            if (td_elf_vaddr_to_offset(s->elf, s->core->mappings[idx].start, &off)) {
-                jump_to_hex(s, off);
-            } else {
-                snprintf(s->status_msg, sizeof(s->status_msg), "Mapping not present in core PT_LOAD");
-            }
-        } else if (s->subtab == TD_SUB_NOTES && s->elf && idx < s->elf->note_count) {
-            jump_to_hex(s, s->elf->notes[idx].desc_off);
+    if (s->view != TD_VIEW_STRUCT) return;
+    size_t idx = s->struct_list.current;
+    if (s->subtab == TD_SUB_SECTIONS && s->elf && s->elf->valid &&
+        idx < s->elf->shdr_count) {
+        jump_to_hex(s, (size_t)s->elf->shdrs[idx].offset);
+    } else if (s->subtab == TD_SUB_SEGMENTS && s->elf && s->elf->valid &&
+               idx < s->elf->phdr_count) {
+        jump_to_hex(s, (size_t)s->elf->phdrs[idx].offset);
+    } else if (s->subtab == TD_SUB_SYMBOLS && s->elf && s->elf->valid &&
+               idx < s->elf->sym_count) {
+        size_t off = 0;
+        if (td_elf_vaddr_to_offset(s->elf, s->elf->syms[idx].value, &off)) {
+            jump_to_hex(s, off);
+        } else {
+            set_status(s, false, "Symbol has no file mapping");
         }
+    } else if (s->subtab == TD_SUB_MAPPINGS && s->core && s->core->valid &&
+               idx < s->core->mapping_count) {
+        size_t off = 0;
+        if (td_elf_vaddr_to_offset(s->elf, s->core->mappings[idx].start, &off)) {
+            jump_to_hex(s, off);
+        } else {
+            set_status(s, false, "Mapping not present in core PT_LOAD");
+        }
+    } else if (s->subtab == TD_SUB_NOTES && s->elf && s->elf->valid &&
+               idx < s->elf->note_count) {
+        jump_to_hex(s, s->elf->notes[idx].desc_off);
     }
 }
 
-static bool search_hex_or_ascii(td_tui_t *s, const char *q, size_t start, bool backward, size_t *found_off) {
+static bool search_hex_or_ascii(td_tui_t *s, const char *q, size_t start,
+                                bool backward, size_t *found_off) {
     if (!q || !*q || s->buf->len == 0) return false;
     uint8_t needle[64];
     size_t nlen = 0;
@@ -281,7 +341,10 @@ static bool search_hex_or_ascii(td_tui_t *s, const char *q, size_t start, bool b
             else if (*p >= 'A' && *p <= 'F') nib = 10 + (*p - 'A');
             if (nib >= 0) {
                 if (hi < 0) hi = nib;
-                else { needle[nlen++] = (uint8_t)((hi << 4) | nib); hi = -1; }
+                else {
+                    needle[nlen++] = (uint8_t)((hi << 4) | nib);
+                    hi = -1;
+                }
             }
             p++;
         }
@@ -294,12 +357,18 @@ static bool search_hex_or_ascii(td_tui_t *s, const char *q, size_t start, bool b
 
     if (!backward) {
         for (size_t i = start; i + nlen <= s->buf->len; i++) {
-            if (memcmp(s->buf->data + i, needle, nlen) == 0) { *found_off = i; return true; }
+            if (memcmp(s->buf->data + i, needle, nlen) == 0) {
+                *found_off = i;
+                return true;
+            }
         }
     } else {
         size_t i = (start < s->buf->len - nlen) ? start : (s->buf->len - nlen);
         for (;;) {
-            if (memcmp(s->buf->data + i, needle, nlen) == 0) { *found_off = i; return true; }
+            if (memcmp(s->buf->data + i, needle, nlen) == 0) {
+                *found_off = i;
+                return true;
+            }
             if (i == 0) break;
             i--;
         }
@@ -307,158 +376,313 @@ static bool search_hex_or_ascii(td_tui_t *s, const char *q, size_t start, bool b
     return false;
 }
 
-static void execute_prompt(td_tui_t *s) {
-    s->in_prompt = false;
-    if (s->prompt_len == 0) return;
+static void open_external_file(td_tui_t *s, const char *path) {
+    if (!path || !*path) return;
+    static const char *const env[] = { "TAM_OPEN_HOLD=1", NULL };
+    const tam_proc_opts_t opts = { .stdin_fd = s->tty.in_fd, .env = env };
+    const char *const argv[] = { "tam-open", "--", path, NULL };
+    int status = 0;
+    int err = 0;
 
-    if (s->prompt_kind == 'g') {
-        if (s->prompt_buf[0] == '@' && s->elf && s->elf->valid) {
+    if (tam_tui_suspend(s->tui) < 0) {
+        char msg[192];
+        snprintf(msg, sizeof(msg), "Cannot hand over terminal: %s", strerror(errno));
+        set_status(s, true, msg);
+        (void)tam_tui_resume(s->tui);
+        return;
+    }
+    if (tam_run_foreground_opts(argv, &opts, &status) < 0) err = errno;
+    if (tam_tui_resume(s->tui) < 0) {
+        char msg[192];
+        snprintf(msg, sizeof(msg), "Cannot restore terminal: %s", strerror(errno));
+        set_status(s, true, msg);
+        return;
+    }
+    if (err == ENOENT) {
+        set_status(s, true, "Cannot open file: tam-open is not installed");
+    } else if (err != 0) {
+        char msg[192];
+        snprintf(msg, sizeof(msg), "Cannot start tam-open: %s", strerror(err));
+        set_status(s, true, msg);
+    } else if (status != 0) {
+        char msg[192];
+        snprintf(msg, sizeof(msg), "tam-open failed (status %d)", status);
+        set_status(s, true, msg);
+    } else {
+        set_status(s, false, "");
+    }
+}
+
+static void reload_file(td_tui_t *s) {
+    if (s->buf->is_stdin || !s->buf->path) {
+        set_status(s, false, "Cannot reload stdin");
+        return;
+    }
+    char *path_copy = strdup(s->buf->path);
+    if (!path_copy) {
+        set_status(s, true, "Out of memory");
+        return;
+    }
+    td_buf_t fresh;
+    if (td_buf_open(&fresh, path_copy) != 0) {
+        char msg[192];
+        snprintf(msg, sizeof(msg), "Reload failed: %s", strerror(errno));
+        set_status(s, true, msg);
+        free(path_copy);
+        return;
+    }
+
+    td_core_free(s->core);
+    td_elf_free(s->elf);
+    td_buf_close(s->buf);
+    *s->buf = fresh;
+
+    memset(s->elf, 0, sizeof(*s->elf));
+    memset(s->core, 0, sizeof(*s->core));
+    if (td_elf_parse(s->buf, s->elf)) (void)td_core_parse(s->buf, s->elf, s->core);
+
+    if (s->buf->len == 0) s->hex_cursor = 0;
+    else if (s->hex_cursor >= s->buf->len) s->hex_cursor = s->buf->len - 1;
+
+    tui_build_overview(s);
+    tui_build_disasm(s);
+    tam_tui_list_set(&s->struct_list, struct_row_count(s), s->struct_list.current);
+    hex_reveal_cursor(s);
+
+    char msg[192];
+    snprintf(msg, sizeof(msg), "Reloaded %s", path_copy);
+    set_status(s, false, msg);
+    free(path_copy);
+}
+
+static void submit_prompt(td_tui_t *s, const char *text) {
+    td_prompt_t kind = s->prompt_kind;
+    s->prompt_kind = TD_PROMPT_NONE;
+    if (!text || !*text) return;
+
+    if (kind == TD_PROMPT_OPEN) {
+        open_external_file(s, text);
+        return;
+    }
+    if (kind == TD_PROMPT_GOTO) {
+        if (text[0] == '@' && s->elf && s->elf->valid) {
             uint64_t va = 0;
             size_t off = 0;
-            if (td_parse_size(s->prompt_buf + 1, &va) && td_elf_vaddr_to_offset(s->elf, va, &off)) {
+            if (td_parse_size(text + 1, &va) &&
+                td_elf_vaddr_to_offset(s->elf, va, &off)) {
                 jump_to_hex(s, off);
-                snprintf(s->status_msg, sizeof(s->status_msg), "Jumped to @0x%llx (off 0x%zx)",
+                char msg[192];
+                snprintf(msg, sizeof(msg), "Jumped to @0x%llx (off 0x%zx)",
                          (unsigned long long)va, off);
+                set_status(s, false, msg);
             } else {
-                snprintf(s->status_msg, sizeof(s->status_msg), "Virtual address not mapped: %s", s->prompt_buf);
+                char msg[192];
+                snprintf(msg, sizeof(msg), "Virtual address not mapped: %s", text);
+                set_status(s, true, msg);
             }
             return;
         }
         uint64_t off = 0;
-        if (td_parse_size(s->prompt_buf, &off)) {
+        if (td_parse_size(text, &off)) {
             jump_to_hex(s, (size_t)off);
-            snprintf(s->status_msg, sizeof(s->status_msg), "Jumped to offset 0x%llx", (unsigned long long)off);
+            char msg[192];
+            snprintf(msg, sizeof(msg), "Jumped to offset 0x%llx",
+                     (unsigned long long)off);
+            set_status(s, false, msg);
             return;
         }
         if (s->elf && s->elf->valid) {
-            const td_sym_t *sym = td_elf_find_symbol_by_name(s->elf, s->prompt_buf);
+            const td_sym_t *sym = td_elf_find_symbol_by_name(s->elf, text);
             size_t soff = 0;
             if (sym && td_elf_vaddr_to_offset(s->elf, sym->value, &soff)) {
                 jump_to_hex(s, soff);
-                snprintf(s->status_msg, sizeof(s->status_msg), "Jumped to symbol %s", sym->name);
+                char msg[192];
+                snprintf(msg, sizeof(msg), "Jumped to symbol %s", sym->name);
+                set_status(s, false, msg);
                 return;
             }
         }
-        snprintf(s->status_msg, sizeof(s->status_msg), "Not found: %s", s->prompt_buf);
-    } else if (s->prompt_kind == 'f') {
-        snprintf(s->last_query, sizeof(s->last_query), "%s", s->prompt_buf);
+        char msg[192];
+        snprintf(msg, sizeof(msg), "Not found: %s", text);
+        set_status(s, true, msg);
+    } else if (kind == TD_PROMPT_FIND) {
+        snprintf(s->last_query, sizeof(s->last_query), "%s", text);
         size_t found = 0;
         if (search_hex_or_ascii(s, s->last_query, s->hex_cursor + 1, false, &found) ||
             search_hex_or_ascii(s, s->last_query, 0, false, &found)) {
             jump_to_hex(s, found);
-            snprintf(s->status_msg, sizeof(s->status_msg), "Match at 0x%zx", found);
+            char msg[192];
+            snprintf(msg, sizeof(msg), "Match at 0x%zx", found);
+            set_status(s, false, msg);
         } else {
-            snprintf(s->status_msg, sizeof(s->status_msg), "Pattern not found: %s", s->last_query);
+            char msg[192];
+            snprintf(msg, sizeof(msg), "Pattern not found: %s", s->last_query);
+            set_status(s, false, msg);
         }
     }
 }
 
-static void draw_header(const td_tui_t *s, FILE *f, int cols) {
-    const td_theme_t *t = &s->theme;
-    static const char *const tabs[4] = { "1:Overview", "2:Hex", "3:Disasm", "4:Structure" };
-    fputs("\033[1;1H\033[2K", f);
-    fprintf(f, "%s tam-dump %s ", t->c_bold, TAM_DUMP_VERSION);
-    fputs(t->c_reset, f);
-    for (int i = 0; i < 4; i++) {
-        if ((int)s->view == i) {
-            fprintf(f, "%s[%s]%s ", tam_pager_attention_sgr(t->linux_vt), tabs[i], t->c_reset);
-        } else {
-            fprintf(f, " %s  ", tabs[i]);
-        }
-    }
-    if (cols > 65) {
-        fprintf(f, "%s%s%s", t->c_dim, t->linux_vt ? "VT" : "ANSI", t->c_reset);
-    }
+/* ---- List & view models --------------------------------------------- */
+
+static size_t lines_count_cb(void *ctx) {
+    const td_lines_t *tl = ctx;
+    return tl->count;
 }
 
-static void draw_textview(td_tui_t *s, td_textview_t *tv, FILE *f, int rows, int cols) {
-    int body_rows = rows - 2;
-    if (body_rows < 1) return;
-    if (tv->cursor < tv->top) tv->top = tv->cursor;
-    if (tv->cursor >= tv->top + (size_t)body_rows) tv->top = tv->cursor - (size_t)body_rows + 1;
-
-    for (int r = 0; r < body_rows; r++) {
-        fprintf(f, "\033[%d;1H\033[2K", r + 2);
-        size_t idx = tv->top + (size_t)r;
-        if (idx >= tv->count) continue;
-        bool attn = (idx == tv->cursor);
-        if (attn) fputs(tam_pager_attention_sgr(s->theme.linux_vt), f);
-        /* Write up to cols visible bytes (simple safe clip) */
-        const char *line = tv->lines[idx];
-        int vis = 0;
-        for (size_t i = 0; line[i] && vis < cols; i++) {
-            if (line[i] == '\033') {
-                const char *e = line + i;
-                while (*e && *e != 'm') e++;
-                if (*e == 'm') {
-                    if (!attn) fwrite(line + i, 1, (size_t)(e - (line + i) + 1), f);
-                    i = (size_t)(e - line);
-                    continue;
-                }
-            }
-            fputc(line[i], f);
-            vis++;
-        }
-        if (attn) fputs(s->theme.c_reset, f);
-    }
+static void lines_row_cb(void *ctx, size_t index, tam_tui_row_t *out) {
+    const td_lines_t *tl = ctx;
+    if (index < tl->count) out->cells[0] = tl->lines[index];
 }
 
-static void draw_hex_view(td_tui_t *s, FILE *f, int rows, int cols) {
-    const td_theme_t *t = &s->theme;
-    /* Reserve 1 header + 1 footer + 3 inspector rows */
-    int body_rows = rows - 5;
-    if (body_rows < 1) body_rows = 1;
+static size_t struct_count_cb(void *ctx) {
+    return struct_row_count(ctx);
+}
 
-    size_t cur_row = s->hex_cursor / 16;
-    if (cur_row < s->hex_top_row) s->hex_top_row = cur_row;
-    if (cur_row >= s->hex_top_row + (size_t)body_rows) {
-        s->hex_top_row = cur_row - (size_t)body_rows + 1;
+static void struct_row_cb(void *ctx, size_t idx, tam_tui_row_t *out) {
+    td_tui_t *s = ctx;
+    if (s->subtab == TD_SUB_STRINGS) {
+        out->cells[0] = "Use CLI '--strings' or press '/' in Hex view to search ASCII strings.";
+        out->role = TAM_TUI_ROLE_DIM;
+        return;
     }
+    s->row_scratch[0] = '\0';
+    if (s->subtab == TD_SUB_SECTIONS && s->elf && s->elf->valid && idx < s->elf->shdr_count) {
+        const td_shdr_t *sh = &s->elf->shdrs[idx];
+        snprintf(s->row_scratch, sizeof(s->row_scratch),
+                 "[%2zu] %-20s %-10s addr=0x%012llx off=0x%08llx sz=0x%llx",
+                 idx, sh->name[0] ? sh->name : "<null>", td_elf_sht_name(sh->type),
+                 (unsigned long long)sh->addr, (unsigned long long)sh->offset,
+                 (unsigned long long)sh->size);
+    } else if (s->subtab == TD_SUB_SEGMENTS && s->elf && s->elf->valid && idx < s->elf->phdr_count) {
+        const td_phdr_t *ph = &s->elf->phdrs[idx];
+        snprintf(s->row_scratch, sizeof(s->row_scratch),
+                 "[%2zu] %-13s vaddr=0x%012llx off=0x%08llx filesz=0x%llx",
+                 idx, td_elf_pt_name(ph->type), (unsigned long long)ph->vaddr,
+                 (unsigned long long)ph->offset, (unsigned long long)ph->filesz);
+    } else if (s->subtab == TD_SUB_SYMBOLS && s->elf && s->elf->valid && idx < s->elf->sym_count) {
+        const td_sym_t *sym = &s->elf->syms[idx];
+        snprintf(s->row_scratch, sizeof(s->row_scratch),
+                 "0x%014llx  sz=%-6llu  %s",
+                 (unsigned long long)sym->value, (unsigned long long)sym->size,
+                 sym->name[0] ? sym->name : "<unnamed>");
+    } else if (s->subtab == TD_SUB_MAPPINGS && s->core && s->core->valid && idx < s->core->mapping_count) {
+        const td_core_mapping_t *m = &s->core->mappings[idx];
+        snprintf(s->row_scratch, sizeof(s->row_scratch),
+                 "0x%012llx-0x%012llx  off=0x%08llx  %s",
+                 (unsigned long long)m->start, (unsigned long long)m->end,
+                 (unsigned long long)m->file_ofs, m->path);
+    } else if (s->subtab == TD_SUB_NOTES && s->elf && s->elf->valid && idx < s->elf->note_count) {
+        const td_note_t *n = &s->elf->notes[idx];
+        snprintf(s->row_scratch, sizeof(s->row_scratch),
+                 "%-10s type=0x%x  off=0x%zx  len=%zu",
+                 n->name[0] ? n->name : "<none>", n->type, n->desc_off, n->desc_len);
+    }
+    out->cells[0] = s->row_scratch;
+}
 
-    const char *vbar = t->unicode_borders ? "│" : "|";
-    const char *hbar = t->unicode_borders ? "─" : "-";
-    const char *attn = tam_pager_attention_sgr(t->linux_vt);
+static int byte_role(uint8_t byte) {
+    if (byte == 0x00) return TD_ROLE_NULL;
+    if (byte == 0x20 || byte == '\t' || byte == '\n' || byte == '\r') return TD_ROLE_SPACE;
+    if (byte >= 0x21 && byte <= 0x7e) return TD_ROLE_ASCII;
+    if (byte < 0x20 || byte == 0x7f) return TD_ROLE_CTRL;
+    return TD_ROLE_HIGH;
+}
 
-    for (int r = 0; r < body_rows; r++) {
-        fprintf(f, "\033[%d;1H\033[2K", r + 2);
-        size_t off = (s->hex_top_row + (size_t)r) * 16;
-        if (off >= s->buf->len) continue;
-        size_t chunk = (s->buf->len - off < 16) ? (s->buf->len - off) : 16;
+static size_t hex_count_cb(void *ctx) {
+    return hex_row_count(ctx);
+}
 
-        fprintf(f, "%s%08zx%s %s%s%s ",
-                t->c_offset, off, t->c_reset, t->c_border, vbar, t->c_reset);
+static void hex_line_cb(void *ctx, size_t row_idx, tam_tui_line_t *out) {
+    td_tui_t *s = ctx;
+    size_t off = row_idx * 16;
+    if (off >= s->buf->len) {
+        out->text = "";
+        out->len = 0;
+        return;
+    }
+    size_t chunk = (s->buf->len - off < 16) ? (s->buf->len - off) : 16;
+    const char *vbar = s->ascii_mode ? "|" : "│";
+    size_t vlen = strlen(vbar);
 
-        for (size_t j = 0; j < 16; j++) {
-            if (j < chunk) {
-                uint8_t byte = s->buf->data[off + j];
-                bool is_cur = (off + j == s->hex_cursor);
-                fputs(is_cur ? attn : td_byte_color(byte, t), f);
-                fprintf(f, "%02x", byte);
-                fputs(t->c_reset, f);
-            } else {
-                fputs("  ", f);
-            }
-            if (j < 15) {
-                fputc(' ', f);
-                if (j == 7) fputc(' ', f);
-            }
-        }
+    char *p = s->row_scratch;
+    size_t pos = 0;
+    size_t nspans = 0;
 
-        fprintf(f, " %s%s%s ", t->c_border, vbar, t->c_reset);
-        for (size_t j = 0; j < chunk; j++) {
+    int n = snprintf(p + pos, sizeof(s->row_scratch) - pos, "%08zx", off);
+    if (n > 0) {
+        s->hex_spans[nspans++] = (tam_tui_span_t){ pos, (size_t)n, TD_ROLE_OFFSET };
+        pos += (size_t)n;
+    }
+    p[pos++] = ' ';
+    memcpy(p + pos, vbar, vlen);
+    s->hex_spans[nspans++] = (tam_tui_span_t){ pos, vlen, TAM_TUI_ROLE_BORDER };
+    pos += vlen;
+    p[pos++] = ' ';
+
+    for (size_t j = 0; j < 16; j++) {
+        if (j < chunk) {
             uint8_t byte = s->buf->data[off + j];
             bool is_cur = (off + j == s->hex_cursor);
-            fputs(is_cur ? attn : td_byte_color(byte, t), f);
-            fputc((byte >= 0x20 && byte <= 0x7e) ? (char)byte : '.', f);
-            fputs(t->c_reset, f);
+            static const char hex[] = "0123456789abcdef";
+            size_t bstart = pos;
+            p[pos++] = hex[byte >> 4];
+            p[pos++] = hex[byte & 0xf];
+            s->hex_spans[nspans++] = (tam_tui_span_t){
+                bstart, 2, is_cur ? TAM_TUI_ROLE_CURRENT : byte_role(byte)
+            };
+        } else {
+            p[pos++] = ' ';
+            p[pos++] = ' ';
+        }
+        if (j < 15) {
+            p[pos++] = ' ';
+            if (j == 7) p[pos++] = ' ';
         }
     }
 
-    /* Live Data Inspector panel (rows - 3 .. rows - 1) */
-    int insp_row = rows - 3;
-    fprintf(f, "\033[%d;1H\033[2K%s", insp_row, t->c_border);
-    for (int i = 0; i < cols; i++) fputs(hbar, f);
-    fputs(t->c_reset, f);
+    p[pos++] = ' ';
+    memcpy(p + pos, vbar, vlen);
+    s->hex_spans[nspans++] = (tam_tui_span_t){ pos, vlen, TAM_TUI_ROLE_BORDER };
+    pos += vlen;
+    p[pos++] = ' ';
+
+    for (size_t j = 0; j < chunk; j++) {
+        uint8_t byte = s->buf->data[off + j];
+        bool is_cur = (off + j == s->hex_cursor);
+        size_t astart = pos;
+        p[pos++] = (byte >= 0x20 && byte <= 0x7e) ? (char)byte : '.';
+        s->hex_spans[nspans++] = (tam_tui_span_t){
+            astart, 1, is_cur ? TAM_TUI_ROLE_CURRENT : byte_role(byte)
+        };
+    }
+    p[pos] = '\0';
+
+    out->text = s->row_scratch;
+    out->len = pos;
+    out->role = TAM_TUI_ROLE_TEXT;
+    out->spans = s->hex_spans;
+    out->nspans = nspans;
+}
+
+/* ---- Drawing -------------------------------------------------------- */
+
+static void draw_hex_pane(td_tui_t *s, tam_tui_rect_t body) {
+    const tam_tui_pane_t panes[2] = {
+        { .min = 3, .weight = 100, .keep = 2 },
+        { .min = 2, .weight = 0,   .keep = 1 }
+    };
+    tam_tui_rect_t rects[2];
+    int open = tam_tui_split(s->tui, body, TAM_TUI_STACKED, panes, 2, rects);
+    if (open <= 0) return;
+
+    const tam_tui_view_model_t model = {
+        .count = hex_count_cb,
+        .line = hex_line_cb,
+        .ctx = s
+    };
+    tam_tui_view_draw(s->tui, rects[0], &s->hex_view, &model);
+
+    if (rects[1].rows < 2 || rects[1].cols <= 0) return;
 
     uint8_t u8 = 0;
     uint16_t u16 = 0;
@@ -489,440 +713,544 @@ static void draw_hex_view(td_tui_t *s, FILE *f, int rows, int cols) {
         entropy = td_entropy_bits(s->buf->data + estart, elen);
     }
 
-    fprintf(f, "\033[%d;1H\033[2K%sInspector [%s]%s  off=0x%zx  H=%.2f",
-            insp_row + 1, t->c_bold, s->big_endian ? "BE" : "LE", t->c_reset,
-            s->hex_cursor, entropy);
-    if (has_va) {
-        fprintf(f, "  vaddr=%s0x%llx%s", t->c_addr, (unsigned long long)va, t->c_reset);
-        if (sec) fprintf(f, " (%s)", sec);
+    int col = tam_tui_put(s->tui, rects[1], 0, 0, "Inspector ", TAM_TUI_NUL,
+                          TAM_TUI_ROLE_TITLE);
+    const tam_tui_button_t endian_btn = {
+        .label = s->big_endian ? "BE" : "LE",
+        .action = "toggle-endian"
+    };
+    tam_tui_rect_t btn_area = rects[1];
+    btn_area.col += col;
+    btn_area.cols -= col;
+    if (btn_area.cols > 0) {
+        col += tam_tui_buttons(s->tui, btn_area, 0, &endian_btn, 1, SIZE_MAX);
     }
-    if (ok8) fprintf(f, "  bits=%s", bits);
 
-    fprintf(f, "\033[%d;1H\033[2K", insp_row + 2);
-    if (ok8)  fprintf(f, "u8=%-3u i8=%-4d ", u8, (int8_t)u8);
-    if (ok16) fprintf(f, "u16=%-5u i16=%-6d ", u16, (int16_t)u16);
-    if (ok32) {
+    char line1[256];
+    int n1 = snprintf(line1, sizeof(line1), "  off=0x%zx  H=%.2f",
+                      s->hex_cursor, entropy);
+    if (has_va && n1 > 0 && (size_t)n1 < sizeof(line1)) {
+        n1 += snprintf(line1 + n1, sizeof(line1) - (size_t)n1,
+                       "  vaddr=0x%llx%s%s%s",
+                       (unsigned long long)va,
+                       sec ? " (" : "", sec ? sec : "", sec ? ")" : "");
+    }
+    if (ok8 && n1 > 0 && (size_t)n1 < sizeof(line1)) {
+        snprintf(line1 + n1, sizeof(line1) - (size_t)n1, "  bits=%s", bits);
+    }
+    tam_tui_put(s->tui, rects[1], 0, col, line1, TAM_TUI_NUL, TAM_TUI_ROLE_TEXT);
+
+    char line2[256] = "";
+    int n2 = 0;
+    if (ok8)
+        n2 += snprintf(line2 + n2, sizeof(line2) - (size_t)n2,
+                       "u8=%-3u i8=%-4d ", u8, (int8_t)u8);
+    if (ok16 && n2 > 0 && (size_t)n2 < sizeof(line2))
+        n2 += snprintf(line2 + n2, sizeof(line2) - (size_t)n2,
+                       "u16=%-5u i16=%-6d ", u16, (int16_t)u16);
+    if (ok32 && n2 > 0 && (size_t)n2 < sizeof(line2)) {
         float flt = 0.0f;
         memcpy(&flt, &u32, sizeof(flt));
-        fprintf(f, "u32=%-10u f32=%.4g ", u32, (double)flt);
+        n2 += snprintf(line2 + n2, sizeof(line2) - (size_t)n2,
+                       "u32=%-10u f32=%.4g ", u32, (double)flt);
     }
-    if (ok64 && cols >= 90) fprintf(f, "u64=0x%llx", (unsigned long long)u64);
+    if (ok64 && rects[1].cols >= 90 && n2 > 0 && (size_t)n2 < sizeof(line2)) {
+        snprintf(line2 + n2, sizeof(line2) - (size_t)n2,
+                 "u64=0x%llx", (unsigned long long)u64);
+    }
+    tam_tui_put(s->tui, rects[1], 1, 0, line2, TAM_TUI_NUL, TAM_TUI_ROLE_DIM);
 }
 
-static void draw_struct_view(td_tui_t *s, FILE *f, int rows, int cols) {
-    const td_theme_t *t = &s->theme;
-    static const char *const names[TD_SUB_COUNT] = {
-        "Sections", "Segments", "Symbols", "Mappings", "Notes", "Strings"
+static void draw_struct_pane(td_tui_t *s, tam_tui_rect_t body) {
+    static const tam_tui_button_t subtabs[TD_SUB_COUNT] = {
+        { "Sections", "subtab-sections" },
+        { "Segments", "subtab-segments" },
+        { "Symbols",  "subtab-symbols" },
+        { "Mappings", "subtab-mappings" },
+        { "Notes",    "subtab-notes" },
+        { "Strings",  "subtab-strings" }
     };
-    fprintf(f, "\033[2;1H\033[2K  Sub-table (Left/Right): ");
-    for (int i = 0; i < TD_SUB_COUNT; i++) {
-        if ((int)s->subtab == i) fprintf(f, "%s[%s]%s ", t->c_bold, names[i], t->c_reset);
-        else fprintf(f, "%s ", names[i]);
-    }
+    tam_tui_buttons(s->tui, body, 0, subtabs, TD_SUB_COUNT, (size_t)s->subtab);
+    if (body.rows <= 1) return;
 
-    int body_rows = rows - 3;
-    if (body_rows < 1) return;
-    size_t total = struct_row_count(s);
-    if (s->struct_cursor >= total && total > 0) s->struct_cursor = total - 1;
-    if (s->struct_cursor < s->struct_top) s->struct_top = s->struct_cursor;
-    if (s->struct_cursor >= s->struct_top + (size_t)body_rows) {
-        s->struct_top = s->struct_cursor - (size_t)body_rows + 1;
-    }
-
-    for (int r = 0; r < body_rows; r++) {
-        fprintf(f, "\033[%d;1H\033[2K", r + 3);
-        if (s->subtab == TD_SUB_STRINGS) {
-            if (r == 0) fputs("  Use CLI '--strings' or press '/' in Hex view to search ASCII strings.", f);
-            continue;
-        }
-        size_t idx = s->struct_top + (size_t)r;
-        if (idx >= total) continue;
-        bool attn = (idx == s->struct_cursor);
-        if (attn) fputs(tam_pager_attention_sgr(t->linux_vt), f);
-
-        char rowbuf[384] = "";
-        if (s->subtab == TD_SUB_SECTIONS && s->elf) {
-            const td_shdr_t *sh = &s->elf->shdrs[idx];
-            snprintf(rowbuf, sizeof(rowbuf), "  [%2zu] %-20s %-10s addr=0x%012llx off=0x%08llx sz=0x%llx",
-                     idx, sh->name[0] ? sh->name : "<null>", td_elf_sht_name(sh->type),
-                     (unsigned long long)sh->addr, (unsigned long long)sh->offset, (unsigned long long)sh->size);
-        } else if (s->subtab == TD_SUB_SEGMENTS && s->elf) {
-            const td_phdr_t *ph = &s->elf->phdrs[idx];
-            snprintf(rowbuf, sizeof(rowbuf), "  [%2zu] %-13s vaddr=0x%012llx off=0x%08llx filesz=0x%llx",
-                     idx, td_elf_pt_name(ph->type), (unsigned long long)ph->vaddr,
-                     (unsigned long long)ph->offset, (unsigned long long)ph->filesz);
-        } else if (s->subtab == TD_SUB_SYMBOLS && s->elf) {
-            const td_sym_t *sym = &s->elf->syms[idx];
-            snprintf(rowbuf, sizeof(rowbuf), "  0x%014llx  sz=%-6llu  %s",
-                     (unsigned long long)sym->value, (unsigned long long)sym->size,
-                     sym->name[0] ? sym->name : "<unnamed>");
-        } else if (s->subtab == TD_SUB_MAPPINGS && s->core) {
-            const td_core_mapping_t *m = &s->core->mappings[idx];
-            snprintf(rowbuf, sizeof(rowbuf), "  0x%012llx-0x%012llx  off=0x%08llx  %s",
-                     (unsigned long long)m->start, (unsigned long long)m->end,
-                     (unsigned long long)m->file_ofs, m->path);
-        } else if (s->subtab == TD_SUB_NOTES && s->elf) {
-            const td_note_t *n = &s->elf->notes[idx];
-            snprintf(rowbuf, sizeof(rowbuf), "  %-10s type=0x%x  off=0x%zx  len=%zu",
-                     n->name[0] ? n->name : "<none>", n->type, n->desc_off, n->desc_len);
-        }
-        fprintf(f, "%.*s", cols, rowbuf);
-        if (attn) fputs(t->c_reset, f);
-    }
-}
-
-static void draw_help_overlay(const td_tui_t *s, FILE *f, int rows) {
-    static const char *const lines[] = {
-        "tam-dump keybindings (follows tam-idol 1.5.0)",
-        "",
-        "  1 / 2 / 3 / 4 / Tab    Switch view (Overview, Hex, Disasm, Structure)",
-        "  Arrows / PgUp / PgDn   Move cursor / scroll (Space / b also page)",
-        "  Ctrl+Home / Ctrl+End   Top / bottom (Alt+< / Alt+> on TERM=linux)",
-        "  Enter / Backspace      Follow section/symbol/mapping; return in history",
-        "  Ctrl+F or / , n / N    Find hex (0x...) or ASCII text; next / prev",
-        "  j                      Jump to offset (0x100), @vaddr, or symbol name",
-        "  e / M / R              Toggle LE/BE (Hex), Intel/AT&T & raw bytes (Disasm)",
-        "  Ctrl+C                 Copy current offset/line via OSC 52",
-        "  g / Ctrl+G             This guide; g, Escape or q closes it",
-        "  Ctrl+L / Ctrl+P        Redraw screen / Pause (suspend)",
-        "  Ctrl+Q or q            Quit tam-dump"
+    tam_tui_rect_t list_area = {
+        .row = body.row + 1,
+        .col = body.col,
+        .rows = body.rows - 1,
+        .cols = body.cols
     };
-    int n = (int)(sizeof(lines) / sizeof(lines[0]));
-    for (int r = 2; r < rows; r++) {
-        fprintf(f, "\033[%d;1H\033[2K", r);
-        int idx = r - 3;
-        if (idx >= 0 && idx < n) {
-            fprintf(f, "  %s%s%s", idx == 0 ? s->theme.c_bold : "", lines[idx], s->theme.c_reset);
-        }
-    }
-}
-
-static void draw_footer(const td_tui_t *s, FILE *f, int rows, int cols) {
-    fprintf(f, "\033[%d;1H\033[2K", rows);
-    if (s->in_prompt) {
-        const char *label = (s->prompt_kind == 'g') ? "Jump to (0xOff | @vaddr | sym): "
-                                                    : "Find (ASCII or 0xHEX): ";
-        fprintf(f, "%s%s%s%s", s->theme.c_bold, label, s->theme.c_reset, s->prompt_buf);
-        return;
-    }
-
-    struct { size_t attn_line, top_line, bot_line, total_lines; } pf = {0};
-    if (s->view == TD_VIEW_HEX) {
-        pf.attn_line = (s->hex_cursor / 16) + 1;
-        pf.top_line = s->hex_top_row + 1;
-        pf.total_lines = (s->buf->len + 15) / 16;
-        pf.bot_line = pf.top_line + (size_t)(rows > 5 ? rows - 6 : 0);
-        if (pf.bot_line > pf.total_lines) pf.bot_line = pf.total_lines;
-    } else if (s->view == TD_VIEW_OVERVIEW) {
-        pf.attn_line = s->ov_tv.cursor + 1;
-        pf.top_line = s->ov_tv.top + 1;
-        pf.total_lines = s->ov_tv.count;
-        pf.bot_line = pf.top_line + (size_t)(rows > 2 ? rows - 3 : 0);
-        if (pf.bot_line > pf.total_lines) pf.bot_line = pf.total_lines;
-    } else if (s->view == TD_VIEW_DISASM) {
-        pf.attn_line = s->dis_tv.cursor + 1;
-        pf.top_line = s->dis_tv.top + 1;
-        pf.total_lines = s->dis_tv.count;
-        pf.bot_line = pf.top_line + (size_t)(rows > 2 ? rows - 3 : 0);
-        if (pf.bot_line > pf.total_lines) pf.bot_line = pf.total_lines;
-    } else {
-        pf.attn_line = s->struct_cursor + 1;
-        pf.top_line = s->struct_top + 1;
-        pf.total_lines = struct_row_count(s);
-        pf.bot_line = pf.top_line + (size_t)(rows > 3 ? rows - 4 : 0);
-        if (pf.bot_line > pf.total_lines) pf.bot_line = pf.total_lines;
-    }
-    char state[1200];
-    snprintf(state, sizeof(state), "L%zu %zu-%zu/%zu  %s",
-             pf.attn_line, pf.top_line, pf.bot_line, pf.total_lines,
-             s->status_msg[0] ? s->status_msg : (s->buf->path ? s->buf->path : "<stdin>"));
-    const tam_tui_status_t status = {
-        .left = state,
-        .hints = "g Guide  q Quit  / find  j jump",
-        .name = "tam-dump",
-        .version = TAM_DUMP_VERSION,
+    const tam_tui_list_model_t model = {
+        .count = struct_count_cb,
+        .row = struct_row_cb,
+        .ctx = s
     };
-    char footer[4096];
-    if (tam_tui_status_format(footer, sizeof(footer), cols, &status,
-            s->theme.linux_vt ? TAM_TUI_CHARS_ASCII : TAM_TUI_CHARS_AUTO) == 0)
-        footer[0] = '\0';
-    fprintf(f, "%s%s%s", tam_pager_attention_sgr(s->theme.linux_vt), footer, s->theme.c_reset);
+    tam_tui_list_draw(s->tui, list_area, &s->struct_list, &model, true);
 }
 
 static void tui_render(td_tui_t *s) {
-    char *frame = NULL;
-    size_t flen = 0;
-    FILE *f = open_memstream(&frame, &flen);
-    if (!f) return;
+    static const char *const view_tabs[4] = {
+        "1:Overview", "2:Hex", "3:Disasm", "4:Structure"
+    };
 
-    int rows = s->tty.rows > 6 ? s->tty.rows : 24;
-    int cols = s->tty.cols > 20 ? s->tty.cols : 80;
+    tam_tui_frame_begin(s->tui);
 
-    draw_header(s, f, cols);
-    if (s->show_help) {
-        draw_help_overlay(s, f, rows);
-    } else if (s->view == TD_VIEW_OVERVIEW) {
-        draw_textview(s, &s->ov_tv, f, rows, cols);
+    tam_tui_rect_t tab_area = tam_tui_title(s->tui, "tam-dump", NULL);
+    tam_tui_tabs(s->tui, tab_area, view_tabs, 4, (size_t)s->view);
+
+    tam_tui_rect_t body = tam_tui_body(s->tui);
+    if (s->view == TD_VIEW_OVERVIEW) {
+        const tam_tui_list_model_t model = {
+            .count = lines_count_cb,
+            .row = lines_row_cb,
+            .ctx = &s->ov_lines
+        };
+        tam_tui_list_draw(s->tui, body, &s->ov_list, &model, true);
     } else if (s->view == TD_VIEW_HEX) {
-        draw_hex_view(s, f, rows, cols);
+        draw_hex_pane(s, body);
     } else if (s->view == TD_VIEW_DISASM) {
-        draw_textview(s, &s->dis_tv, f, rows, cols);
+        const tam_tui_list_model_t model = {
+            .count = lines_count_cb,
+            .row = lines_row_cb,
+            .ctx = &s->dis_lines
+        };
+        tam_tui_list_draw(s->tui, body, &s->dis_list, &model, true);
     } else {
-        draw_struct_view(s, f, rows, cols);
+        draw_struct_pane(s, body);
     }
-    draw_footer(s, f, rows, cols);
-    fclose(f);
 
-    tam_tty_frame_begin(&s->tty);
-    tam_tty_write(&s->tty, frame, flen);
-    tam_tty_frame_end(&s->tty);
-    free(frame);
+    size_t attn_line = 0, top_line = 0, bot_line = 0, total_lines = 0;
+    if (s->view == TD_VIEW_HEX) {
+        total_lines = hex_row_count(s);
+        attn_line = total_lines ? (s->hex_cursor / 16) + 1 : 0;
+        top_line = total_lines ? s->hex_view.top + 1 : 0;
+        size_t page = s->hex_view.page > 0 ? (size_t)s->hex_view.page : 1;
+        bot_line = total_lines ? (s->hex_view.top + page) : 0;
+        if (bot_line > total_lines) bot_line = total_lines;
+    } else if (s->view == TD_VIEW_OVERVIEW) {
+        total_lines = s->ov_lines.count;
+        attn_line = total_lines ? s->ov_list.current + 1 : 0;
+        top_line = total_lines ? s->ov_list.top + 1 : 0;
+        size_t page = s->ov_list.page > 0 ? (size_t)s->ov_list.page : 1;
+        bot_line = total_lines ? (s->ov_list.top + page) : 0;
+        if (bot_line > total_lines) bot_line = total_lines;
+    } else if (s->view == TD_VIEW_DISASM) {
+        total_lines = s->dis_lines.count;
+        attn_line = total_lines ? s->dis_list.current + 1 : 0;
+        top_line = total_lines ? s->dis_list.top + 1 : 0;
+        size_t page = s->dis_list.page > 0 ? (size_t)s->dis_list.page : 1;
+        bot_line = total_lines ? (s->dis_list.top + page) : 0;
+        if (bot_line > total_lines) bot_line = total_lines;
+    } else {
+        total_lines = struct_row_count(s);
+        attn_line = total_lines ? s->struct_list.current + 1 : 0;
+        top_line = total_lines ? s->struct_list.top + 1 : 0;
+        size_t page = s->struct_list.page > 0 ? (size_t)s->struct_list.page : 1;
+        bot_line = total_lines ? (s->struct_list.top + page) : 0;
+        if (bot_line > total_lines) bot_line = total_lines;
+    }
+
+    char state[512];
+    snprintf(state, sizeof(state), "L%zu %zu-%zu/%zu  %s",
+             attn_line, top_line, bot_line, total_lines,
+             s->status_msg[0] ? s->status_msg : (s->buf->path ? s->buf->path : "<stdin>"));
+
+    const tam_tui_status_t status = {
+        .left = state,
+        .left_role = s->status_err ? TAM_TUI_ROLE_ERROR : 0,
+        .hints = tam_tui_hints(s->tui),
+        .name = "tam-dump",
+        .version = TAM_DUMP_VERSION
+    };
+    tam_tui_status(s->tui, &status);
+
+    (void)tam_tui_frame_end(s->tui);
 }
 
-static void move_list(size_t *cur, size_t total, int delta) {
-    if (total == 0) { *cur = 0; return; }
+/* ---- Event handling ------------------------------------------------- */
+
+static void move_hex(td_tui_t *s, long delta) {
+    if (s->buf->len == 0) {
+        s->hex_cursor = 0;
+        return;
+    }
     if (delta < 0) {
         size_t d = (size_t)(-delta);
-        *cur = (*cur > d) ? (*cur - d) : 0;
+        s->hex_cursor = (s->hex_cursor > d) ? (s->hex_cursor - d) : 0;
     } else {
         size_t d = (size_t)delta;
-        *cur = (*cur + d < total) ? (*cur + d) : (total - 1);
+        s->hex_cursor = (s->hex_cursor + d < s->buf->len)
+                            ? (s->hex_cursor + d)
+                            : (s->buf->len - 1);
     }
+    hex_reveal_cursor(s);
 }
 
-static bool handle_key(td_tui_t *s, const tam_key_event_t *ev) {
-    if (s->in_prompt) {
-        if (ev->type == TAM_KEY_ESC) {
-            s->in_prompt = false;
-            return true;
-        }
-        if (ev->type == TAM_KEY_ENTER) {
-            execute_prompt(s);
-            return true;
-        }
-        if (ev->type == TAM_KEY_BACKSPACE && s->prompt_len > 0) {
-            s->prompt_buf[--s->prompt_len] = '\0';
-            return true;
-        }
-        if (ev->type == TAM_KEY_CHAR && ev->mods == 0 && ev->codepoint >= 0x20 && ev->codepoint <= 0x7e &&
-            s->prompt_len + 1 < sizeof(s->prompt_buf)) {
-            s->prompt_buf[s->prompt_len++] = (char)ev->codepoint;
-            s->prompt_buf[s->prompt_len] = '\0';
-        }
-        return true;
-    }
+static bool handle_action(td_tui_t *s, const tam_tui_event_t *ev) {
+    const char *act = ev->action;
+    if (!act) return true;
 
     s->status_msg[0] = '\0';
+    s->status_err = false;
 
-    if (s->show_help && ev->type == TAM_KEY_CHAR && ev->mods == 0 && ev->codepoint == 'q') {
-        s->show_help = false;
+    if (strcmp(act, "quit") == 0) return false;
+    if (strcmp(act, "guidance") == 0) {
+        (void)tam_tui_help(s->tui);
         return true;
     }
-
-    /* Quit: Ctrl+Q or q */
-    if ((ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) && (ev->codepoint == 'q' || ev->codepoint == 'Q')) ||
-        (ev->type == TAM_KEY_CHAR && ev->mods == 0 && ev->codepoint == 'q')) {
-        return false;
-    }
-
-    /* Guidance: g or Ctrl+G */
-    if (ev->type == TAM_KEY_CHAR &&
-        (((ev->mods & TAM_MOD_CTRL) && (ev->codepoint == 'g' || ev->codepoint == 'G')) ||
-         (ev->mods == 0 && ev->codepoint == 'g'))) {
-        s->show_help = !s->show_help;
+    if (strcmp(act, "execute") == 0) {
+        tam_tui_menu_title(s->tui, "tam-dump commands");
+        (void)tam_tui_menu(s->tui, true);
         return true;
     }
-    if (ev->type == TAM_KEY_ESC && s->show_help) {
-        s->show_help = false;
+    if (strcmp(act, "cancel") == 0) return true;
+    if (strcmp(act, "clear-screen") == 0) {
+        (void)tam_tui_resize(s->tui, s->tty.rows, s->tty.cols);
         return true;
     }
-    if (s->show_help) return true;
-
-    /* Pause: Ctrl+P */
-    if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) && (ev->codepoint == 'p' || ev->codepoint == 'P')) {
-        tam_tty_job_stop(&s->tty);
+    if (strcmp(act, "pause") == 0) {
+        (void)tam_tui_suspend(s->tui);
+        (void)tam_tty_job_stop(&s->tty);
+        (void)tam_tui_resume(s->tui);
         return true;
     }
-    /* Copy: Ctrl+C (OSC 52) */
-    if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) && (ev->codepoint == 'c' || ev->codepoint == 'C')) {
-        char clip[64];
-        snprintf(clip, sizeof(clip), "0x%zx", s->hex_cursor);
-        tam_tty_osc52_copy(&s->tty, clip, strlen(clip));
-        snprintf(s->status_msg, sizeof(s->status_msg), "Copied %s", clip);
+    if (strcmp(act, "reload-keys") == 0) {
+        char err[160] = "";
+        if (tam_tui_actions_reload(s->actions, err, sizeof(err)) < 0)
+            set_status(s, true, err[0] ? err : "Key reload failed");
+        else
+            set_status(s, false, "Keys reloaded");
         return true;
     }
-    /* Find: Ctrl+F or / */
-    if ((ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) && (ev->codepoint == 'f' || ev->codepoint == 'F')) ||
-        (ev->type == TAM_KEY_CHAR && ev->mods == 0 && ev->codepoint == '/')) {
-        s->in_prompt = true;
-        s->prompt_kind = 'f';
-        s->prompt_len = 0;
-        s->prompt_buf[0] = '\0';
-        return true;
-    }
-    /* Jump to: j */
-    if (ev->type == TAM_KEY_CHAR && ev->mods == 0 && ev->codepoint == 'j') {
-        s->in_prompt = true;
-        s->prompt_kind = 'g';
-        s->prompt_len = 0;
-        s->prompt_buf[0] = '\0';
-        return true;
-    }
-
-    /* View switching: 1..4 or Tab */
-    if (ev->type == TAM_KEY_CHAR && ev->mods == 0) {
-        if (ev->codepoint == '1') { s->view = TD_VIEW_OVERVIEW; return true; }
-        if (ev->codepoint == '2') { s->view = TD_VIEW_HEX; return true; }
-        if (ev->codepoint == '3') { s->view = TD_VIEW_DISASM; return true; }
-        if (ev->codepoint == '4') { s->view = TD_VIEW_STRUCT; return true; }
-        if (ev->codepoint == 'e') { s->big_endian = !s->big_endian; return true; }
-        if (ev->codepoint == 'M') {
-            s->opts->asm_syntax = (s->opts->asm_syntax == TD_SYNTAX_INTEL) ? TD_SYNTAX_ATT : TD_SYNTAX_INTEL;
-            tui_build_disasm(s);
+    if (strcmp(act, "open") == 0) {
+        if (ev->clicked && s->view == TD_VIEW_STRUCT) {
+            handle_follow(s);
             return true;
         }
-        if (ev->codepoint == 'R') {
-            s->opts->show_raw_insn = !s->opts->show_raw_insn;
-            tui_build_disasm(s);
-            return true;
-        }
-        if ((ev->codepoint == 'n' || ev->codepoint == 'N') && s->last_query[0]) {
-            bool back = (ev->codepoint == 'N');
-            size_t found = 0;
-            size_t start = back ? (s->hex_cursor > 0 ? s->hex_cursor - 1 : 0) : (s->hex_cursor + 1);
-            if (search_hex_or_ascii(s, s->last_query, start, back, &found)) {
-                jump_to_hex(s, found);
-                snprintf(s->status_msg, sizeof(s->status_msg), "Match at 0x%zx", found);
-            }
-            return true;
-        }
+        const tam_tui_prompt_options_t po = {
+            .label = "Open file",
+            .submit = "Open"
+        };
+        if (tam_tui_prompt(s->tui, &po) == 0) s->prompt_kind = TD_PROMPT_OPEN;
+        return true;
     }
-    if (ev->type == TAM_KEY_TAB) {
+    if (strcmp(act, "find") == 0) {
+        const tam_tui_prompt_options_t po = {
+            .label = "Find (ASCII or 0xHEX)",
+            .initial = s->last_query[0] ? s->last_query : NULL,
+            .submit = "Find"
+        };
+        if (tam_tui_prompt(s->tui, &po) == 0) s->prompt_kind = TD_PROMPT_FIND;
+        return true;
+    }
+    if (strcmp(act, "goto") == 0) {
+        const tam_tui_prompt_options_t po = {
+            .label = "Jump to (0xOff | @vaddr | sym)",
+            .submit = "Jump"
+        };
+        if (tam_tui_prompt(s->tui, &po) == 0) s->prompt_kind = TD_PROMPT_GOTO;
+        return true;
+    }
+    if (strcmp(act, "copy") == 0) {
+        char clip[256] = "";
+        if (s->view == TD_VIEW_OVERVIEW && s->ov_list.current < s->ov_lines.count)
+            snprintf(clip, sizeof(clip), "%s", s->ov_lines.lines[s->ov_list.current]);
+        else if (s->view == TD_VIEW_DISASM && s->dis_list.current < s->dis_lines.count)
+            snprintf(clip, sizeof(clip), "%s", s->dis_lines.lines[s->dis_list.current]);
+        else
+            snprintf(clip, sizeof(clip), "0x%zx", s->hex_cursor);
+        (void)tam_tty_osc52_copy(&s->tty, clip, strlen(clip));
+        char msg[192];
+        snprintf(msg, sizeof(msg), "Copied %.120s", clip);
+        set_status(s, false, msg);
+        return true;
+    }
+    if (strcmp(act, "update") == 0) {
+        reload_file(s);
+        return true;
+    }
+    if (strcmp(act, "view-overview") == 0) { s->view = TD_VIEW_OVERVIEW; return true; }
+    if (strcmp(act, "view-hex") == 0)      { s->view = TD_VIEW_HEX; return true; }
+    if (strcmp(act, "view-disasm") == 0)   { s->view = TD_VIEW_DISASM; return true; }
+    if (strcmp(act, "view-struct") == 0)   { s->view = TD_VIEW_STRUCT; return true; }
+    if (strcmp(act, "view-next") == 0) {
         s->view = (td_view_t)(((int)s->view + 1) % 4);
         return true;
     }
-    if (ev->type == TAM_KEY_ENTER) {
+    if (strcmp(act, "view-prev") == 0) {
+        s->view = (td_view_t)(((int)s->view + 3) % 4);
+        return true;
+    }
+    if (strcmp(act, "toggle-endian") == 0) {
+        s->big_endian = !s->big_endian;
+        return true;
+    }
+    if (strcmp(act, "toggle-syntax") == 0) {
+        s->opts->asm_syntax = (s->opts->asm_syntax == TD_SYNTAX_INTEL)
+                                  ? TD_SYNTAX_ATT
+                                  : TD_SYNTAX_INTEL;
+        tui_build_disasm(s);
+        return true;
+    }
+    if (strcmp(act, "toggle-raw-insn") == 0) {
+        s->opts->show_raw_insn = !s->opts->show_raw_insn;
+        tui_build_disasm(s);
+        return true;
+    }
+    if (strcmp(act, "toggle-squeeze") == 0) {
+        s->opts->squeeze = !s->opts->squeeze;
+        set_status(s, false, s->opts->squeeze ? "Duplicate squeezing on"
+                                              : "Duplicate squeezing off");
+        return true;
+    }
+    if (strcmp(act, "follow") == 0) {
         handle_follow(s);
         return true;
     }
-    if (ev->type == TAM_KEY_BACKSPACE && s->hist_len > 0) {
-        td_hist_t h = s->hist[--s->hist_len];
-        s->view = h.view;
-        s->hex_cursor = h.hex_off;
-        if (s->view == TD_VIEW_STRUCT) s->struct_cursor = h.list_cursor;
-        else if (s->view == TD_VIEW_DISASM) s->dis_tv.cursor = h.list_cursor;
-        else if (s->view == TD_VIEW_OVERVIEW) s->ov_tv.cursor = h.list_cursor;
+    if (strcmp(act, "jump-back") == 0) {
+        if (s->hist_len > 0) {
+            td_hist_t h = s->hist[--s->hist_len];
+            s->view = h.view;
+            s->hex_cursor = h.hex_off;
+            hex_reveal_cursor(s);
+            if (s->view == TD_VIEW_STRUCT)
+                tam_tui_list_set(&s->struct_list, struct_row_count(s), h.list_cursor);
+            else if (s->view == TD_VIEW_DISASM)
+                tam_tui_list_set(&s->dis_list, s->dis_lines.count, h.list_cursor);
+            else if (s->view == TD_VIEW_OVERVIEW)
+                tam_tui_list_set(&s->ov_list, s->ov_lines.count, h.list_cursor);
+        }
+        return true;
+    }
+    if ((strcmp(act, "find-next") == 0 || strcmp(act, "find-prev") == 0) &&
+        s->last_query[0]) {
+        bool back = (strcmp(act, "find-prev") == 0);
+        size_t found = 0;
+        size_t start = back ? (s->hex_cursor > 0 ? s->hex_cursor - 1 : 0)
+                            : (s->hex_cursor + 1);
+        if (search_hex_or_ascii(s, s->last_query, start, back, &found)) {
+            jump_to_hex(s, found);
+            char msg[192];
+            snprintf(msg, sizeof(msg), "Match at 0x%zx", found);
+            set_status(s, false, msg);
+        } else {
+            set_status(s, false, "No more matches");
+        }
         return true;
     }
 
-    int page = s->tty.rows > 6 ? s->tty.rows - 5 : 16;
-    int dy = 0;
-    if (ev->type == TAM_KEY_UP) dy = -1;
-    else if (ev->type == TAM_KEY_DOWN) dy = 1;
-    else if (ev->type == TAM_KEY_PAGE_UP || (ev->type == TAM_KEY_CHAR && ev->mods == 0 && ev->codepoint == 'b')) dy = -page;
-    else if (ev->type == TAM_KEY_PAGE_DOWN || (ev->type == TAM_KEY_CHAR && ev->mods == 0 && ev->codepoint == ' ')) dy = page;
+    /* Structure sub-table clickable buttons */
+    static const char *const sub_acts[TD_SUB_COUNT] = {
+        "subtab-sections", "subtab-segments", "subtab-symbols",
+        "subtab-mappings", "subtab-notes", "subtab-strings"
+    };
+    for (int i = 0; i < TD_SUB_COUNT; i++) {
+        if (strcmp(act, sub_acts[i]) == 0) {
+            s->subtab = (td_subtab_t)i;
+            s->struct_list.current = 0;
+            s->struct_list.top = 0;
+            return true;
+        }
+    }
 
-    bool to_start = (ev->type == TAM_KEY_HOME && (ev->mods & TAM_MOD_CTRL)) ||
-                    (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_ALT) && ev->codepoint == '<');
-    bool to_end   = (ev->type == TAM_KEY_END && (ev->mods & TAM_MOD_CTRL)) ||
-                    (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_ALT) && ev->codepoint == '>');
-
+    /* View-specific navigation */
     if (s->view == TD_VIEW_HEX) {
-        if (dy != 0 && s->buf->len > 0) {
-            move_list(&s->hex_cursor, s->buf->len, dy * 16);
-        } else if (ev->type == TAM_KEY_LEFT && s->hex_cursor > 0) {
-            s->hex_cursor--;
-        } else if (ev->type == TAM_KEY_RIGHT && s->hex_cursor + 1 < s->buf->len) {
-            s->hex_cursor++;
-        } else if (to_start) {
+        long page = s->hex_view.page > 1 ? (long)(s->hex_view.page - 1) : 1;
+        if (strcmp(act, "up") == 0) move_hex(s, -16);
+        else if (strcmp(act, "down") == 0) move_hex(s, 16);
+        else if (strcmp(act, "left") == 0) move_hex(s, -1);
+        else if (strcmp(act, "right") == 0) move_hex(s, 1);
+        else if (strcmp(act, "page-up") == 0) move_hex(s, -page * 16);
+        else if (strcmp(act, "page-down") == 0) move_hex(s, page * 16);
+        else if (strcmp(act, "first") == 0) {
             s->hex_cursor = 0;
-        } else if (to_end && s->buf->len > 0) {
-            s->hex_cursor = s->buf->len - 1;
+            hex_reveal_cursor(s);
+        } else if (strcmp(act, "last") == 0) {
+            s->hex_cursor = s->buf->len ? s->buf->len - 1 : 0;
+            hex_reveal_cursor(s);
         }
     } else if (s->view == TD_VIEW_OVERVIEW) {
-        if (dy != 0) move_list(&s->ov_tv.cursor, s->ov_tv.count, dy);
-        else if (to_start) s->ov_tv.cursor = 0;
-        else if (to_end && s->ov_tv.count > 0) s->ov_tv.cursor = s->ov_tv.count - 1;
+        (void)tam_tui_list_action(&s->ov_list, s->ov_lines.count, act);
     } else if (s->view == TD_VIEW_DISASM) {
-        if (dy != 0) move_list(&s->dis_tv.cursor, s->dis_tv.count, dy);
-        else if (to_start) s->dis_tv.cursor = 0;
-        else if (to_end && s->dis_tv.count > 0) s->dis_tv.cursor = s->dis_tv.count - 1;
+        (void)tam_tui_list_action(&s->dis_list, s->dis_lines.count, act);
     } else if (s->view == TD_VIEW_STRUCT) {
-        if (ev->type == TAM_KEY_LEFT) {
+        if (strcmp(act, "left") == 0) {
             s->subtab = (td_subtab_t)(((int)s->subtab + TD_SUB_COUNT - 1) % TD_SUB_COUNT);
-            s->struct_cursor = 0; s->struct_top = 0;
-        } else if (ev->type == TAM_KEY_RIGHT) {
+            s->struct_list.current = 0;
+            s->struct_list.top = 0;
+        } else if (strcmp(act, "right") == 0) {
             s->subtab = (td_subtab_t)(((int)s->subtab + 1) % TD_SUB_COUNT);
-            s->struct_cursor = 0; s->struct_top = 0;
-        } else if (dy != 0) {
-            move_list(&s->struct_cursor, struct_row_count(s), dy);
-        } else if (to_start) {
-            s->struct_cursor = 0;
-        } else if (to_end && struct_row_count(s) > 0) {
-            s->struct_cursor = struct_row_count(s) - 1;
+            s->struct_list.current = 0;
+            s->struct_list.top = 0;
+        } else {
+            (void)tam_tui_list_action(&s->struct_list, struct_row_count(s), act);
         }
     }
 
     return true;
 }
 
-int td_tui_run(const td_buf_t *b, const td_elf_t *e, const td_core_t *c, td_opts_t *o) {
+static bool handle_event(td_tui_t *s, const tam_tui_event_t *ev) {
+    switch (ev->type) {
+    case TAM_TUI_EVENT_ACTION:
+        return handle_action(s, ev);
+    case TAM_TUI_EVENT_TAB:
+        if (ev->index < 4) s->view = (td_view_t)ev->index;
+        return true;
+    case TAM_TUI_EVENT_SCROLL:
+        if (ev->target == &s->hex_view && s->buf->len > 0) {
+            size_t top_off = s->hex_view.top * 16;
+            size_t page = s->hex_view.page > 0 ? (size_t)s->hex_view.page : 1;
+            size_t bot_off = (s->hex_view.top + page) * 16;
+            if (s->hex_cursor < top_off)
+                s->hex_cursor = top_off < s->buf->len ? top_off : s->buf->len - 1;
+            else if (s->hex_cursor >= bot_off) {
+                size_t last = bot_off > 0 ? bot_off - 1 : 0;
+                s->hex_cursor = last < s->buf->len ? last : s->buf->len - 1;
+            }
+        }
+        return true;
+    case TAM_TUI_EVENT_SUBMIT:
+        submit_prompt(s, ev->text);
+        return true;
+    case TAM_TUI_EVENT_CANCEL:
+        s->prompt_kind = TD_PROMPT_NONE;
+        return true;
+    case TAM_TUI_EVENT_FOCUS:
+    case TAM_TUI_EVENT_REDRAW:
+    case TAM_TUI_EVENT_CHANGE:
+    case TAM_TUI_EVENT_ANSWER:
+    case TAM_TUI_EVENT_HOVER:
+    case TAM_TUI_EVENT_TEXT:
+    case TAM_TUI_EVENT_PASTE:
+    case TAM_TUI_EVENT_NONE:
+    default:
+        return true;
+    }
+}
+
+static void init_byte_styles(tam_tui_t *tui) {
+    /* 256-color palette */
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_256, TD_ROLE_OFFSET, (tam_tui_style_t){ 244, -1, 0 });
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_256, TD_ROLE_NULL,   (tam_tui_style_t){ 240, -1, TAM_TUI_DIM });
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_256, TD_ROLE_ASCII,  (tam_tui_style_t){ 37,  -1, 0 });
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_256, TD_ROLE_SPACE,  (tam_tui_style_t){ 34,  -1, 0 });
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_256, TD_ROLE_CTRL,   (tam_tui_style_t){ 133, -1, 0 });
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_256, TD_ROLE_HIGH,   (tam_tui_style_t){ 178, -1, 0 });
+
+    /* 8-color Linux kernel console palette */
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_8, TD_ROLE_OFFSET, (tam_tui_style_t){ 4, -1, 0 });
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_8, TD_ROLE_NULL,   (tam_tui_style_t){ 7, -1, TAM_TUI_DIM });
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_8, TD_ROLE_ASCII,  (tam_tui_style_t){ 6, -1, 0 });
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_8, TD_ROLE_SPACE,  (tam_tui_style_t){ 2, -1, 0 });
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_8, TD_ROLE_CTRL,   (tam_tui_style_t){ 5, -1, 0 });
+    (void)tam_tui_style(tui, TAM_TUI_COLORS_8, TD_ROLE_HIGH,   (tam_tui_style_t){ 3, -1, 0 });
+}
+
+int td_tui_run(td_buf_t *b, td_elf_t *e, td_core_t *c, td_opts_t *o) {
     td_tui_t s;
     memset(&s, 0, sizeof(s));
     s.buf = b;
     s.elf = e;
     s.core = c;
     s.opts = o;
-    td_theme_init(&s.theme, o->color_mode, o->border_mode, true);
+    s.keys_fd = -1;
 
-    /* Default view: Overview for ELF/Core, Hex for raw binary blobs */
+    const char *term = getenv("TERM");
+    bool linux_vt = (term != NULL && strcmp(term, "linux") == 0);
+    s.ascii_mode = linux_vt || (o->border_mode == TD_BORDER_ASCII);
+
+    /* Plain theme for generating Overview and Disassembly text lines without
+     * raw ANSI escapes (libtam-tui applies safe roles on draw). */
+    td_theme_init(&s.plain_theme, TD_COLOR_NEVER,
+                  s.ascii_mode ? TD_BORDER_ASCII : o->border_mode, false);
+
     s.view = (e && e->valid) ? TD_VIEW_OVERVIEW : TD_VIEW_HEX;
     s.big_endian = (e && e->valid) ? e->big_endian : false;
 
     if (tam_tty_open(&s.tty, STDIN_FILENO, STDOUT_FILENO) != 0) return -1;
-    tam_tty_install_restore(&s.tty);
-    tam_tty_watch_resize(&s.tty);
-    tam_tty_raw(&s.tty, true);
-    tam_tty_alt_screen(&s.tty, true);
-    tam_tty_cursor_visible(&s.tty, false);
+    (void)tam_tty_watch_resize(&s.tty);
+
+    tam_tui_colors_t colors = TAM_TUI_COLORS_AUTO;
+    if (o->color_mode == TD_COLOR_NEVER) colors = TAM_TUI_COLORS_NONE;
+    else if (linux_vt) colors = TAM_TUI_COLORS_8;
+
+    tam_tui_chars_t chars = TAM_TUI_CHARS_AUTO;
+    if (s.ascii_mode) chars = TAM_TUI_CHARS_ASCII;
+    else if (o->border_mode == TD_BORDER_UNICODE) chars = TAM_TUI_CHARS_UNICODE;
+
+    const tam_tui_options_t topt = {
+        .tty = &s.tty,
+        .colors = colors,
+        .chars = chars
+    };
+    s.tui = tam_tui_open(&topt);
+    if (!s.tui) {
+        tam_tty_close(&s.tty);
+        return -1;
+    }
+    init_byte_styles(s.tui);
+
+    char key_err[160] = "";
+    s.actions = td_actions_new(true, key_err, sizeof(key_err));
+    if (!s.actions) {
+        tam_tui_close(s.tui);
+        return -1;
+    }
+    if (key_err[0]) set_status(&s, true, key_err);
+
+    tam_tui_use(s.tui, s.actions, TD_TUI_VIEW);
+    s.keys_fd = tam_tui_keys_watch(s.actions);
+    if (s.keys_fd >= 0) tam_tty_watch_fd(&s.tty, s.keys_fd);
 
     tui_build_overview(&s);
     tui_build_disasm(&s);
-
-    tam_key_parser_t kp;
-    tam_key_init(&kp);
 
     bool running = true;
     while (running) {
         tui_render(&s);
         uint8_t inbuf[64];
-        int timeout = tam_key_pending(&kp) ? 50 : -1;
+        int timeout = tam_tui_waiting(s.tui) ? 50 : -1;
         int n = tam_tty_read(&s.tty, inbuf, sizeof(inbuf), timeout);
-        if (n == TAM_TTY_EOF || n < 0) {
-            if (n == TAM_TTY_RESIZED) continue;
-            break;
+        if (n == TAM_TTY_RESIZED) {
+            (void)tam_tui_resize(s.tui, s.tty.rows, s.tty.cols);
+            tui_build_overview(&s);
+            continue;
         }
+        if (n == TAM_TTY_WOKEN) {
+            if (s.keys_fd >= 0 && tam_tui_keys_signaled(s.actions, s.keys_fd)) {
+                char err[160] = "";
+                if (tam_tui_actions_reload(s.actions, err, sizeof(err)) < 0)
+                    set_status(&s, true, err[0] ? err : "Key reload failed");
+            }
+            continue;
+        }
+        if (n == TAM_TTY_EOF || n < 0) break;
         if (n == 0) {
-            tam_key_event_t ev;
-            while (tam_key_timeout(&kp, &ev) == 1) {
-                if (!handle_key(&s, &ev)) { running = false; break; }
+            tam_tui_event_t ev;
+            while (tam_tui_timeout(s.tui, &ev) == 1) {
+                if (!handle_event(&s, &ev)) { running = false; break; }
             }
             continue;
         }
         size_t off = 0;
         while (off < (size_t)n && running) {
-            int took = tam_key_feed(&kp, inbuf + off, (size_t)n - off);
+            int took = tam_tui_feed(s.tui, inbuf + off, (size_t)n - off);
             if (took <= 0) break;
             off += (size_t)took;
-            tam_key_event_t ev;
-            while (tam_key_next(&kp, &ev) == 1) {
-                if (!handle_key(&s, &ev)) { running = false; break; }
+            tam_tui_event_t ev;
+            while (tam_tui_next(s.tui, &ev) == 1) {
+                if (!handle_event(&s, &ev)) { running = false; break; }
             }
         }
     }
 
-    tam_tty_close(&s.tty);
-    tv_free(&s.ov_tv);
-    tv_free(&s.dis_tv);
+    if (s.keys_fd >= 0) {
+        tam_tty_watch_fd(&s.tty, -1);
+        close(s.keys_fd);
+    }
+    tam_tui_actions_free(s.actions);
+    tam_tui_close(s.tui);
+    lines_free(&s.ov_lines);
+    lines_free(&s.dis_lines);
     return 0;
 }

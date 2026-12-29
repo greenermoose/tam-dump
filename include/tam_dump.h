@@ -397,9 +397,14 @@ void td_core_print_summary(const td_buf_t *b, const td_elf_t *e, const td_core_t
                            const td_opts_t *o, const td_theme_t *t, FILE *out);
 
 /* -------------------------------------------------------------------------
- * Interactive read-only TUI via libtam (src/tui.c)
+ * Interactive read-only TUI via libtam-tui (src/tui.c, src/binds.c)
  * ------------------------------------------------------------------------- */
-int td_tui_run(const td_buf_t *b, const td_elf_t *e, const td_core_t *c,
-               td_opts_t *o);
+struct tam_tui_actions;
+#define TD_TUI_VIEW "default"
+
+struct tam_tui_actions *td_actions_new(bool user, char *err, size_t cap);
+int td_binds_print(FILE *out);
+
+int td_tui_run(td_buf_t *b, td_elf_t *e, td_core_t *c, td_opts_t *o);
 
 #endif

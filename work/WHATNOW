@@ -3,9 +3,15 @@ WHATNOW
 What tam-dump is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-27, with W10
+Updated: 2026-12-29, with W11
 
 STATE
+
+  0.5.5 on dev (W11, NB22): ported the interactive TUI to libtam-tui
+  (shared screen, tabs, splits, lists, views, buttons, prompts, menus,
+  help, status line, mouse controls, live key reload, and --binds), and
+  added Ctrl+O to open files through tam-open and return to the same
+  place. Not installed; Fred's trial is in NB24.
 
   0.5.4 on dev (W10): shorter rebuilds. The program is unchanged. Not
   installed.
