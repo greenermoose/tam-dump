@@ -8,7 +8,7 @@
 #   make uninstall  remove what install put there
 #   make clean      remove build/
 
-LUA ?= lua
+LUA ?= lua5.5
 TIMING ?= 1
 export TIMING
 
