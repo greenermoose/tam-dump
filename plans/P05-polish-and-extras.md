@@ -1,6 +1,6 @@
 # P05: Binary diff, entropy, DWARF, and rebinding (0.5.0-0.5.4)
 
-Status: In progress (0.6.3 code done 2027-01-01; Fred trial pending)
+Status: Done (2027-01-01)
 
 ## Goal
 
@@ -131,5 +131,4 @@ because P05 bundles five independent features.
 
 ## Open points
 
-- None for 0.5.0. Fred's trial in `tam-last` and on a kernel VT is the
-  final acceptance step.
+- None. Fred accepted 0.6.3 on 2027-01-01, closing PH05.

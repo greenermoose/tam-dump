@@ -5,7 +5,7 @@ the best features of `objdump`, `hexdump`, `xxd`, `readelf`, and `hexyl`
 for `tam-last` and the Linux kernel VT (`TERM=linux`).
 
 - **Current version:** `0.6.3` (branch `dev`)
-- **Progress:** 4 of 7 phases done (PH01–PH04). PH05 in progress; `0.6.0` adds the `tam-atom` window, `0.6.1` adds DWARF `.debug_line` decoding, `0.6.2` adds the AArch64 disassembler backend, and `0.6.3` documents and tests user key rebinding; PH06 (`0.7.0`) proposed.
+- **Progress:** 5 of 7 phases done (PH01–PH05). PH05 closed with `0.6.3` (Fred accepted 2027-01-01); PH06 (`0.7.0`, symbol inspection) proposed and waiting for review.
 - **Versioning:** Minor bumps open a phase; patch bumps deliver its
   planned slices and fix defects within it.
 
@@ -17,7 +17,7 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 | **PH02** | 0.2.0 | Self-contained ELF32/ELF64 parser and x86_64 disassembler with jump arrows | [P02-elf-and-disassembly.md](plans/P02-elf-and-disassembly.md) | Done (2026-11-30) |
 | **PH03** | 0.3.0 | Core dump (`ET_CORE`) triage, register/note decoding, and stack walk | [P03-core-dumps.md](plans/P03-core-dumps.md) | Done (2026-11-30) |
 | **PH04** | 0.4.0 | Interactive read-only TUI for `tam-last` and kernel VT (`TERM=linux`) | [P04-interactive-tui.md](plans/P04-interactive-tui.md) | Done (2026-11-30) |
-| **PH05** | 0.5.0–0.6.3 | Binary diff, entropy sparklines, shared `libtam-tui` interface, Guide, `LIBTAM_PREFIX`, DWARF line info, AArch64 disassembly, and user keymaps | [P05-polish-and-extras.md](plans/P05-polish-and-extras.md) | In progress |
+| **PH05** | 0.5.0–0.6.3 | Binary diff, entropy sparklines, shared `libtam-tui` interface, Guide, `LIBTAM_PREFIX`, DWARF line info, AArch64 disassembly, and user keymaps | [P05-polish-and-extras.md](plans/P05-polish-and-extras.md) | Done (2027-01-01) |
 | **0.6.0** | 0.6.0 | Graphical window on `tam-atom` alongside the terminal interface (`--gui` / `--tui`), `.desktop` entry, and `ATOM_PREFIX` | — | Done (2027-01-01) |
 | **PH06** | 0.7.0 (proposed) | Symbol inspection (`nm`-style) for interactive use and pipelines | [P06-symbol-inspection.md](plans/P06-symbol-inspection.md) | Proposed |
 
@@ -64,7 +64,7 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 | --- | --- | --- |
 | **0.4.0** | 4-view read-only TUI (`libtam` `tam_tty`/`tam_key`/`tam_pager`), live data inspector, cross-view `Enter`/`Backspace` navigation, search/goto/OSC 52 copy, `TERM=linux` 16-color ASCII fallback, and PTY tests | Done (2026-11-30) |
 
-### Phase PH05: Binary diff, entropy, DWARF, and rebinding (0.5.0–0.5.4) — [P05-polish-and-extras.md](plans/P05-polish-and-extras.md)
+### Phase PH05: Binary diff, entropy, DWARF, and rebinding (0.5.0–0.6.3) — [P05-polish-and-extras.md](plans/P05-polish-and-extras.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |

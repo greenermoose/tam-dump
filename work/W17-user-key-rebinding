@@ -60,10 +60,8 @@ FAILED
 
 HANDOFF
 
-  - Fred's trial of 0.6.3 is waiting: put the F6 example from
-    keys/keybindings.md in ~/.config/tamlinux/keys/tam-dump.keys,
-    run "tam-dump --binds" (F6 goto, no j), then "tam-keys reload"
-    with tam-dump open and try F6 and j.
+  - Fred accepted 0.6.3 on 2027-01-01 after running the trial
+    scripts (td-keys-on.sh / td-keys-off.sh, since cleaned up). PH05
+    is closed.
   - Next agent slice is PH06 0.7.0 (nm-style symbol inspection,
-    plans/P06), proposed and waiting for Fred's review. PH05 closes
-    when Fred accepts the 0.6.3 trial.
+    plans/P06), proposed and waiting for Fred's review.
