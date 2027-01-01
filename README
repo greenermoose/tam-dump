@@ -48,8 +48,12 @@ MODES AND FEATURES
     Self-contained ELF32/ELF64 parser for headers (-h), program headers
     (-l), section headers (-S), symbols (--syms), dynamic tags,
     relocations, notes (--notes), section hex dump (-x <sec>), security
-    flags (PIE, NX, RELRO), and x86_64 disassembly (-d, -D, -j,
-    -M intel|att, --no-show-raw-insn, --visualize-jumps). DWARF
+    flags (PIE, NX, RELRO), and self-contained x86_64 and AArch64
+    disassembly (-d, -D, -j, -M intel|att for x86_64, --arch for the
+    backend, --no-show-raw-insn, --visualize-jumps). The architecture
+    follows the ELF machine; --arch=x86_64|aarch64 overrides it (for
+    raw blobs with -D). Words outside the AArch64 core subset show as
+    .inst. DWARF
     .debug_line rows are listed with --lines, and disassembly carries
     file:line annotations when debug info is present.
 

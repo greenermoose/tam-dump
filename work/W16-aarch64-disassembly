@@ -1,0 +1,61 @@
+W16 AARCH64 DISASSEMBLER BACKEND (0.6.2)
+
+Date: 2027-01-01
+AI harness: Muse Code
+AI model: muse-ember-1.1
+Commits: this one
+
+GUIDANCE
+
+  Fred: "Do the next work slice for tam-dump", then "go" on the plan.
+
+DONE
+
+  - PH05 0.6.2, the first agent item in NEXT: a self-contained
+    AArch64 backend in src/disasm_aarch64.c alongside the untouched
+    x86_64 decoder. Core integer subset: data-processing immediate
+    (add/sub, logical bitmask immediates, wide moves, bitfield,
+    extract, adr/adrp) and register (shifted and extended forms,
+    carry, conditional select/compare, multiply including long forms,
+    1- and 2-source), branches (b/bl, b.cond, cbz/cbnz, tbz/tbnz,
+    br/blr/ret), and loads/stores (unsigned, unscaled, pre/post-index,
+    register offset, literal, and pairs). Hints, barriers, exception
+    generation, and mrs/msr for common system registers decode too.
+  - Selection: --arch=auto|x86_64|aarch64. Auto follows the ELF
+    e_machine (x86_64 for raw blobs, as before); the explicit form
+    covers raw AArch64 blobs under -D. Dispatch is inside
+    td_disasm_range, so CLI, TUI, and window inherit it, as do jump
+    lanes, symbol suffixes, and DWARF file:line annotations.
+  - Words outside the subset (NEON/SVE/FP, most system instructions)
+    decode as .inst at length 4; a trailing partial word becomes
+    .byte rows. -M intel|att applies to x86_64 only.
+  - Added tests/test_aarch64.c (words verified against llvm-objdump,
+    branch flags, .inst fallback, partial word, big-endian assembly,
+    jump lanes, AUTO selection from a synthetic EM_AARCH64 ELF) and
+    cli.sh cases for --arch. Bumped VERSION to 0.6.2; updated
+    ROADMAP, this plan, WHATNOW, and README.
+
+CHECKED
+
+  - make test and make sanitize pass (run outside the agent sandbox;
+    it blocks Wayland sockets and LeakSanitizer's ptrace).
+  - idol-check passes (tam-idol 1.18.0).
+  - Oracle: a clang --target=aarch64 -O1 object (42 instructions) and
+    an llvm-mc corpus (45 instructions) match llvm-objdump -d
+    mnemonic-for-mnemonic and operand-for-operand, 0 mismatches.
+    A -gdwarf-5 AArch64 object keeps its file:line annotations.
+
+FAILED
+
+  - Nothing shipped broken. The oracle pass caught and fixed four
+    decoder bugs: the ADR/ADRP mask also masked out ADRP, the
+    mov-from-sp alias printed xzr as its source, conditional select
+    sits in sub-group 4 (not 5), and LLVM names condition 2 hs (not
+    cs) and prints hlt immediates in decimal.
+
+HANDOFF
+
+  - Next agent slice is PH05 0.6.3 (user keymap.ini rebinding).
+    Fred's trial of the 0.6.1 annotations is still waiting, and 0.6.2
+    now joins it: try -d on a clang-built AArch64 object. Neither is
+    installed.

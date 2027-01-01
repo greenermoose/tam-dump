@@ -3,9 +3,16 @@ WHATNOW
 What tam-dump is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2027-01-01, with W15
+Updated: 2027-01-01, with W16
 
 STATE
+
+  0.6.2 on dev (W16): self-contained AArch64 disassembler backend
+  (`src/disasm_aarch64.c`) alongside x86_64, core integer subset
+  (data-processing, branches, loads/stores), selected by ELF machine
+  or `--arch=x86_64|aarch64`; words outside the subset show as
+  `.inst`. Verified instruction-for-instruction against
+  `llvm-objdump -d` on clang and llvm-mc corpora. Not installed.
 
   0.6.1 on dev (W15): self-contained DWARF `.debug_line` decoder
   (`src/dwarf.c`, v2-v5, 32-bit format). `--lines` lists address rows
@@ -72,23 +79,20 @@ STATE
 
 NEXT
 
-  1. Fred tries the 0.6.0 window (NB89): tam-dump <file> in tam-last,
-     Quick Launch (no file prompt), tam-dump --tui <file>, tam-open on a
-     binary, and tam-balm Go menu -> Hex viewer.
-  2. PH05 0.6.2: AArch64 disassembler backend alongside x86_64,
-     selected by ELF machine or explicit option as planned. Keep
-     zero third-party dependencies and bounds-checked decoding.
-  3. PH05 0.6.3: user keymap.ini rebinding through libtam key name
+  1. PH05 0.6.3: user keymap.ini rebinding through libtam key name
      parsing. Update keys/keybindings.md and PTY/CLI coverage.
-  4. PH06 0.7.0 (proposed): nm-style symbol inspection.
+  2. PH06 0.7.0 (proposed): nm-style symbol inspection.
+
+  (Fred accepted the 0.6.0 window, NB89, on 2027-01-01; see the
+  0.9 report in tamlinux-private.)
 
 WAITING FOR FRED
 
-  Try the 0.6.0 window (NB89) in tam-last, Quick Launch, tam-open, and
-  tam-balm, plus the 0.5.0 diff and entropy features. Try 0.6.1 with
+  Plus the 0.5.0 diff and entropy features. Try 0.6.1 with
   `--lines` and `-d` on a binary built with `-g` (for example
   `build/tam-dump` itself after building) and say whether the
-  `file:line` annotations help or clutter.
+  `file:line` annotations help or clutter. Try 0.6.2 with `-d` on an
+  AArch64 object built with `clang --target=aarch64-linux-gnu`.
 
 WATCH OUT
 

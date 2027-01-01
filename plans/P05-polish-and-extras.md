@@ -1,6 +1,6 @@
 # P05: Binary diff, entropy, DWARF, and rebinding (0.5.0-0.5.4)
 
-Status: In progress (0.6.1, 2027-01-01)
+Status: In progress (0.6.2, 2027-01-01)
 
 ## Goal
 
@@ -14,7 +14,7 @@ while keeping zero third-party dependencies.
 | **0.5.0** | Side-by-side binary diff and per-block Shannon entropy | Done (2026-12-02) |
 | **0.5.1** | Fix the PTY test hang; the program is unchanged | Done (2026-12-25) |
 | **0.6.1** | Self-contained DWARF `.debug_line` decoder for `file:line` annotations | Done (2027-01-01) |
-| **0.6.2** | AArch64 disassembler backend alongside x86_64 | Planned |
+| **0.6.2** | AArch64 disassembler backend alongside x86_64 | Done (2027-01-01) |
 | **0.6.3** | User `keymap.ini` rebinding via `libtam`'s key name parser | Planned |
 
 A patch release may complete planned phase work (decision 2026-12-02),
@@ -65,7 +65,18 @@ because P05 bundles five independent features.
   debug info is present. DWARF64 units and compressed
   `.zdebug_line` sections are skipped. Renumbered from 0.5.2 because
   0.5.2-0.5.7 were spent on other PH05 work (see ROADMAP.md).
-- 0.6.2: AArch64 disassembler backend alongside x86_64.
+- 0.6.2: AArch64 disassembler backend alongside x86_64. Done
+  (2027-01-01): `src/disasm_aarch64.c` decodes the core integer subset
+  (data-processing immediate and register including multiply and
+  conditional select/compare, branches, and loads/stores including
+  pairs and literal loads) in both endiannesses; words outside the
+  subset come back as `.inst` and a trailing partial word as `.byte`
+  rows. The backend is selected by ELF `e_machine`, or explicitly
+  with `--arch=x86_64|aarch64` (raw blobs default to x86_64 as
+  before); `-M` applies to x86_64 only. Dispatch is inside
+  `td_disasm_range`, so the CLI, TUI, and window all inherit it, with
+  jump lanes, symbol names, and DWARF annotations unchanged. NEON,
+  SVE, FP, and AArch64 core-dump registers stay out of scope.
 - 0.6.3: user `keymap.ini` rebinding through `libtam`'s key name parser.
 
 ## Acceptance checks
@@ -82,6 +93,14 @@ because P05 bundles five independent features.
   entropy output, and rejected option combinations.
 - PTY tests verify the overview entropy line and hex-inspector value in
   both `TERM=xterm-256color` and `TERM=linux`, with ASCII-only VT output.
+- `tests/test_aarch64.c` covers hand-encoded words verified against
+  `llvm-objdump` (immediate and register data-processing, moves,
+  branches with targets, loads/stores, hints and barriers), the
+  `.inst` fallback, a trailing partial word, big-endian assembly,
+  jump lanes through `td_disasm_range`, and AUTO selection from a
+  synthetic `EM_AARCH64` ELF. A clang `-O1` AArch64 object and an
+  `llvm-mc` corpus matched `llvm-objdump -d` instruction for
+  instruction (87 instructions, 0 mismatches) during this slice.
 - `make test && make sanitize` pass cleanly.
 
 ## Dependencies

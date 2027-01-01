@@ -37,11 +37,12 @@ static void print_help(FILE *out) {
         "      --dynamic         Display ELF dynamic section\n"
         "      --notes           Display ELF notes\n"
         "  -x, --hex-section SEC Hex dump a named ELF section\n"
-        "  -d, --disassemble     Disassemble executable ELF sections (x86_64)\n"
+        "  -d, --disassemble     Disassemble executable ELF sections\n"
         "      --disassemble=SYM Disassemble a single symbol\n"
         "  -D, --disassemble-all Disassemble all sections (or raw blob)\n"
         "  -j, --section SEC     Restrict disassembly to section SEC\n"
         "  -M, --syntax SYN      Disassembly syntax: intel (default) or att\n"
+        "      --arch=ARCH       Disassembly architecture: auto (default), x86_64, or aarch64\n"
         "      --no-show-raw-insn Hide raw machine bytes in disassembly\n"
         "      --no-visualize-jumps Disable control-flow jump arrows\n"
         "      --core            Display Linux ELF core dump triage summary\n"
@@ -197,6 +198,14 @@ int main(int argc, char **argv) {
                 opts.section_filter = argv[++i];
             } else if ((strcmp(a, "-x") == 0 || strcmp(a, "--hex-section") == 0) && i + 1 < argc) {
                 opts.hex_section = argv[++i];
+            } else if (strncmp(a, "--arch=", 7) == 0) {
+                if (strcmp(a + 7, "auto") == 0) opts.arch = TD_ARCH_AUTO;
+                else if (strcmp(a + 7, "x86_64") == 0) opts.arch = TD_ARCH_X86_64;
+                else if (strcmp(a + 7, "aarch64") == 0) opts.arch = TD_ARCH_AARCH64;
+                else {
+                    fprintf(stderr, "tam-dump: invalid --arch value: %s\n", a + 7);
+                    return 2;
+                }
             } else if ((strcmp(a, "-M") == 0 || strcmp(a, "--syntax") == 0) && i + 1 < argc) {
                 const char *syn = argv[++i];
                 if (strcmp(syn, "intel") == 0) opts.asm_syntax = TD_SYNTAX_INTEL;

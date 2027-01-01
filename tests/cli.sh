@@ -86,6 +86,15 @@ fi
 "$BIN" --no-color -d --disassemble=main "$BIN" | grep -q "ret" || fail "ELF disassemble=main missing ret"
 "$BIN" --no-color -d -M att --disassemble=main "$BIN" | grep -q "%" || fail "ELF AT&T syntax check failed"
 
+# AArch64: explicit arch on a raw blob, help text, and a rejected value
+"$BIN" --help | grep -q -- "--arch=" || fail "--help missing --arch"
+printf '\300\003\137\326\0' > "$tmp/a64.bin"
+"$BIN" --no-color -D --arch=aarch64 "$tmp/a64.bin" | grep -q "ret" || fail "raw AArch64 blob missing ret"
+"$BIN" --no-color -D --arch=aarch64 "$tmp/a64.bin" | grep -q ".byte" || fail "raw AArch64 trailing byte missing"
+if "$BIN" --no-color -D --arch=arm64 "$tmp/a64.bin" >/dev/null 2>&1; then
+    fail "invalid --arch value should fail"
+fi
+
 # DWARF .debug_line rows and disassembly annotations (when built with -g)
 "$BIN" --help | grep -q -- "--lines" || fail "--help missing --lines"
 if "$BIN" --no-color -S "$BIN" | grep -q "\.debug_line"; then

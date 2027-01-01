@@ -625,6 +625,13 @@ int td_disasm_range(const td_buf_t *b, const td_elf_t *e,
     if (!b || !o || !t || !out || file_off > b->len) return -1;
     if (len > b->len - file_off) len = b->len - file_off;
 
+    td_arch_t arch = o->arch;
+    if (arch == TD_ARCH_AUTO) {
+        arch = (e && e->valid && e->e_machine == EM_AARCH64)
+               ? TD_ARCH_AARCH64 : TD_ARCH_X86_64;
+    }
+    bool big_endian = e && e->valid && e->big_endian;
+
     td_dwarf_t dwarf;
     bool have_dwarf = e && e->valid && td_dwarf_parse(b, e, &dwarf);
     if (!have_dwarf) memset(&dwarf, 0, sizeof(dwarf));
@@ -642,8 +649,14 @@ int td_disasm_range(const td_buf_t *b, const td_elf_t *e,
             insns = ni;
         }
         td_insn_t insn;
-        size_t step = td_disasm_x86_64_one(b->data + file_off + pos, len - pos,
-                                           base_addr + pos, o->asm_syntax, &insn);
+        size_t step;
+        if (arch == TD_ARCH_AARCH64) {
+            step = td_disasm_aarch64_one(b->data + file_off + pos, len - pos,
+                                         base_addr + pos, big_endian, &insn);
+        } else {
+            step = td_disasm_x86_64_one(b->data + file_off + pos, len - pos,
+                                        base_addr + pos, o->asm_syntax, &insn);
+        }
         if (step == 0) break;
         insn.file_off = file_off + pos;
         insns[ninsns++] = insn;

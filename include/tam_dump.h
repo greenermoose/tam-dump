@@ -89,6 +89,14 @@ typedef enum {
     TD_SYNTAX_ATT
 } td_asm_syntax_t;
 
+/* Disassembly target architecture; AUTO follows the ELF machine (x86_64
+ * for raw blobs) and is what td_opts_default leaves via memset to 0. */
+typedef enum {
+    TD_ARCH_AUTO = 0,
+    TD_ARCH_X86_64,
+    TD_ARCH_AARCH64
+} td_arch_t;
+
 typedef struct {
     const char      *path;
     td_color_mode_t  color_mode;
@@ -133,6 +141,7 @@ typedef struct {
     const char      *sym_filter;
     const char      *hex_section;
     td_asm_syntax_t  asm_syntax;
+    td_arch_t        arch;
     bool             show_raw_insn;
     bool             visualize_jumps;
 
@@ -353,6 +362,12 @@ typedef struct {
 
 size_t td_disasm_x86_64_one(const uint8_t *code, size_t max_len, uint64_t addr,
                             td_asm_syntax_t syntax, td_insn_t *out);
+
+/* AArch64: fixed 4-byte instructions; always returns 4 (unknown words
+ * come back as .inst), 1 for a trailing partial word (.byte), 0 only
+ * when max_len is 0. */
+size_t td_disasm_aarch64_one(const uint8_t *code, size_t max_len, uint64_t addr,
+                             bool big_endian, td_insn_t *out);
 
 int td_disasm_range(const td_buf_t *b, const td_elf_t *e,
                     size_t file_off, size_t len, uint64_t base_addr,
