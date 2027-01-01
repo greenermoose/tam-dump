@@ -11,7 +11,7 @@ Follows the tam-idol 1.8.1 standard.
 
 BUILD AND TRY
 
-  Needs a C17 compiler, Make, and libtam 0.50.0 or later, with libtam-tui, (plus standard
+  Needs a C17 compiler, Make, and libtam 0.64.0 or later, with libtam-tui, (plus standard
   C and Linux system headers; no other external libraries).
 
     make

@@ -3,9 +3,13 @@ WHATNOW
 What tam-dump is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-29, with W11
+Updated: 2027-01-01, with W13
 
 STATE
+
+  0.5.7 on dev (W13): the build uses the libtam in
+  LIBTAM_PREFIX when you name it, then PKG_CONFIG_PATH, then ~/.local.
+  Before, ~/.local always won. The program is unchanged.
 
   0.5.6 on dev (W12): g opens the shared Guide with the current task; needs libtam 0.64.0.
 
