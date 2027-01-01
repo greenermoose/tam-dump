@@ -33,6 +33,7 @@ static void print_help(FILE *out) {
         "  -l, --program-headers Display ELF program headers (segments)\n"
         "  -S, --section-headers Display ELF section headers\n"
         "      --syms            Display ELF symbol tables\n"
+        "      --lines           Display DWARF .debug_line rows (addr file:line:col)\n"
         "      --dynamic         Display ELF dynamic section\n"
         "      --notes           Display ELF notes\n"
         "  -x, --hex-section SEC Hex dump a named ELF section\n"
@@ -79,7 +80,7 @@ static bool parse_border_mode(const char *s, td_border_mode_t *out) {
 
 static bool has_other_output_mode(const td_opts_t *o) {
     return o->reverse || o->want_strings || o->want_elf_hdr || o->want_phdrs ||
-           o->want_shdrs || o->want_syms || o->want_dynamic || o->want_notes ||
+           o->want_shdrs || o->want_syms || o->want_lines || o->want_dynamic || o->want_notes ||
            o->want_core || o->want_disasm || o->hex_section != NULL;
 }
 
@@ -125,6 +126,8 @@ int main(int argc, char **argv) {
                 opts.want_shdrs = true;
             } else if (strcmp(a, "--syms") == 0) {
                 opts.want_syms = true;
+            } else if (strcmp(a, "--lines") == 0) {
+                opts.want_lines = true;
             } else if (strcmp(a, "--dynamic") == 0) {
                 opts.want_dynamic = true;
             } else if (strcmp(a, "--notes") == 0) {
@@ -358,7 +361,7 @@ int main(int argc, char **argv) {
         did_elf_action = true;
     } else {
         if (opts.want_elf_hdr || opts.want_phdrs || opts.want_shdrs ||
-            opts.want_syms || opts.want_dynamic || opts.want_notes || opts.hex_section) {
+            opts.want_syms || opts.want_lines || opts.want_dynamic || opts.want_notes || opts.hex_section) {
             if (!has_elf) {
                 fprintf(stderr, "tam-dump: %s is not a valid ELF file\n", buf.path);
                 rc = 1;
@@ -367,6 +370,7 @@ int main(int argc, char **argv) {
                 if (opts.want_phdrs)   td_elf_print_phdrs(&elf, &theme, stdout);
                 if (opts.want_shdrs)   td_elf_print_shdrs(&elf, &theme, stdout);
                 if (opts.want_syms)    td_elf_print_syms(&elf, &theme, stdout);
+                if (opts.want_lines)   rc = td_dwarf_dump(&buf, &elf, &theme, stdout);
                 if (opts.want_dynamic) td_elf_print_dynamic(&elf, &theme, stdout);
                 if (opts.want_notes)   td_elf_print_notes(&buf, &elf, &theme, stdout);
                 if (opts.hex_section) {

@@ -122,6 +122,7 @@ typedef struct {
     bool             want_phdrs;
     bool             want_shdrs;
     bool             want_syms;
+    bool             want_lines;
     bool             want_notes;
     bool             want_dynamic;
     bool             want_relocs;
@@ -301,6 +302,38 @@ void td_elf_print_shdrs(const td_elf_t *e, const td_theme_t *t, FILE *out);
 void td_elf_print_syms(const td_elf_t *e, const td_theme_t *t, FILE *out);
 void td_elf_print_dynamic(const td_elf_t *e, const td_theme_t *t, FILE *out);
 void td_elf_print_notes(const td_buf_t *b, const td_elf_t *e, const td_theme_t *t, FILE *out);
+
+/* -------------------------------------------------------------------------
+ * Self-contained DWARF .debug_line decoder (src/dwarf.c)
+ * ------------------------------------------------------------------------- */
+typedef struct {
+    uint64_t addr;
+    uint64_t end_addr;   /* first address past this row's sequence */
+    bool     has_end;
+    uint32_t line;
+    uint32_t column;
+    char     file[256];  /* directory joined to the file name */
+} td_dwarf_row_t;
+
+typedef struct {
+    td_dwarf_row_t *rows;
+    size_t          row_count;
+} td_dwarf_t;
+
+/* Decode the .debug_line section named in e. Returns false when the
+ * ELF has no such section (or it does not fit in the buffer). */
+bool td_dwarf_parse(const td_buf_t *b, const td_elf_t *e, td_dwarf_t *out);
+/* Decode raw .debug_line bytes; strtab/line_strtab back DW_FORM_strp
+ * and DW_FORM_line_strp in DWARF v5 headers (NULL when absent). */
+bool td_dwarf_parse_line(const uint8_t *data, size_t len, bool big_endian,
+                         const uint8_t *strtab, size_t strtab_len,
+                         const uint8_t *line_strtab, size_t line_strtab_len,
+                         td_dwarf_t *out);
+void td_dwarf_free(td_dwarf_t *d);
+bool td_dwarf_lookup(const td_dwarf_t *d, uint64_t addr,
+                     const td_dwarf_row_t **row_out);
+int  td_dwarf_dump(const td_buf_t *b, const td_elf_t *e,
+                   const td_theme_t *t, FILE *out);
 
 /* -------------------------------------------------------------------------
  * Self-contained x86_64 disassembler & jump visualizer (src/disasm.c)

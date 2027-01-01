@@ -1,0 +1,47 @@
+W15 DWARF .DEBUG_LINE DECODING (0.6.1)
+
+Date: 2027-01-01
+AI harness: Muse Code 1.5.5
+AI model: muse-ember-1.1
+Commits: this one
+
+GUIDANCE
+
+  Fred: "do the next work slice for tam-dump"
+
+DONE
+
+  - PH05 0.6.1, the first agent item in NEXT: a self-contained DWARF
+    .debug_line decoder in src/dwarf.c (DWARF v2-v5, 32-bit format;
+    DWARF64 units and .zdebug_line are skipped whole).
+  - v5 directory/file tables read DW_FORM_string, DW_FORM_strp, and
+    DW_FORM_line_strp (via .debug_str/.debug_line_str); pre-v5
+    directory indices are 1-based, v5 indices 0-based.
+  - tam-dump --lines lists rows as "addr file:line:col" and fails
+    cleanly when there is no .debug_line section.
+  - Disassembly annotates each instruction with "; file:line" when a
+    DWARF row covers it, in the CLI, TUI, and window (all go through
+    td_disasm_range).
+  - Added tests/test_dwarf.c: synthetic v4 and v5 line programs,
+    truncated input, a minimal synthetic ELF for the wrapper, the
+    --lines dump, and the annotation. Bumped VERSION to 0.6.1.
+
+CHECKED
+
+  - make test and make sanitize pass (run outside the agent sandbox;
+    it blocks Wayland sockets and LeakSanitizer's ptrace).
+  - idol-check passes.
+  - Rows for real cc -gdwarf-4 and -gdwarf-5 samples match
+    readelf --debug-dump=line address for address.
+
+FAILED
+
+  - Nothing. Two bugs were found and fixed while checking against
+    readelf: an off-by-one in extended-opcode lengths, and a
+    sequence-end sentinel that collided with address 0.
+
+HANDOFF
+
+  - Next agent slice is PH05 0.6.2 (AArch64 disassembly). Fred's
+    trial of the 0.6.0 window and the 0.6.1 annotations is still
+    waiting; 0.6.1 is not installed.

@@ -5,7 +5,7 @@ the best features of `objdump`, `hexdump`, `xxd`, `readelf`, and `hexyl`
 for `tam-last` and the Linux kernel VT (`TERM=linux`).
 
 - **Current version:** `0.6.0` (branch `dev`)
-- **Progress:** 4 of 7 phases done (PH01–PH04). PH05 in progress (remaining items after `0.5.7` wait behind `0.6.0`); `0.6.0` adds the `tam-atom` window; PH06 (`0.7.0`) proposed.
+- **Progress:** 4 of 7 phases done (PH01–PH04). PH05 in progress; `0.6.0` adds the `tam-atom` window and `0.6.1` adds DWARF `.debug_line` decoding; PH06 (`0.7.0`) proposed.
 - **Versioning:** Minor bumps open a phase; patch bumps deliver its
   planned slices and fix defects within it.
 
@@ -17,7 +17,7 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 | **PH02** | 0.2.0 | Self-contained ELF32/ELF64 parser and x86_64 disassembler with jump arrows | [P02-elf-and-disassembly.md](plans/P02-elf-and-disassembly.md) | Done (2026-11-30) |
 | **PH03** | 0.3.0 | Core dump (`ET_CORE`) triage, register/note decoding, and stack walk | [P03-core-dumps.md](plans/P03-core-dumps.md) | Done (2026-11-30) |
 | **PH04** | 0.4.0 | Interactive read-only TUI for `tam-last` and kernel VT (`TERM=linux`) | [P04-interactive-tui.md](plans/P04-interactive-tui.md) | Done (2026-11-30) |
-| **PH05** | 0.5.0–0.5.7 | Binary diff, entropy sparklines, shared `libtam-tui` interface, Guide, `LIBTAM_PREFIX`, DWARF line info, AArch64 disassembly, and user keymaps | [P05-polish-and-extras.md](plans/P05-polish-and-extras.md) | In progress |
+| **PH05** | 0.5.0–0.6.3 | Binary diff, entropy sparklines, shared `libtam-tui` interface, Guide, `LIBTAM_PREFIX`, DWARF line info, AArch64 disassembly, and user keymaps | [P05-polish-and-extras.md](plans/P05-polish-and-extras.md) | In progress |
 | **0.6.0** | 0.6.0 | Graphical window on `tam-atom` alongside the terminal interface (`--gui` / `--tui`), `.desktop` entry, and `ATOM_PREFIX` | — | Done (2027-01-01) |
 | **PH06** | 0.7.0 (proposed) | Symbol inspection (`nm`-style) for interactive use and pipelines | [P06-symbol-inspection.md](plans/P06-symbol-inspection.md) | Proposed |
 
@@ -74,7 +74,7 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 | **0.5.5** | Full `libtam-tui` shared interface, mouse controls, `--binds`, and `Ctrl+O` via `tam-open` (NB22) | Done (2026-12-29) |
 | **0.5.6–0.5.7** | Shared Guide key/context (`0.5.6`), `LIBTAM_PREFIX` Makefile fix (`0.5.7`) | Done (2027-01-01) |
 | **0.6.0** | Graphical window on `tam-atom` (`--gui` / `--tui`), no-file prompt, `.desktop`, `ATOM_PREFIX` | Done (2027-01-01) |
-| **0.6.1** | Self-contained DWARF `.debug_line` decoding for `file:line` annotations | Planned |
+| **0.6.1** | Self-contained DWARF `.debug_line` decoding for `file:line` annotations | Done (2027-01-01) |
 | **0.6.2** | AArch64 disassembler backend alongside x86_64 | Planned |
 | **0.6.3** | User `keymap.ini` rebinding through `libtam`'s key name parser | Planned |
 

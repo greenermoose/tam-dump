@@ -86,6 +86,17 @@ fi
 "$BIN" --no-color -d --disassemble=main "$BIN" | grep -q "ret" || fail "ELF disassemble=main missing ret"
 "$BIN" --no-color -d -M att --disassemble=main "$BIN" | grep -q "%" || fail "ELF AT&T syntax check failed"
 
+# DWARF .debug_line rows and disassembly annotations (when built with -g)
+"$BIN" --help | grep -q -- "--lines" || fail "--help missing --lines"
+if "$BIN" --no-color -S "$BIN" | grep -q "\.debug_line"; then
+    "$BIN" --no-color --lines "$BIN" | grep -Eq "\.c:[0-9]+:[0-9]+" || fail "--lines missing DWARF rows"
+    "$BIN" --no-color -d "$BIN" | grep -Eq "; [^ ]*\.c:[0-9]+" || fail "disassembly missing file:line annotation"
+fi
+printf 'hi' > "$tmp/plain.bin"
+if "$BIN" --no-color --lines "$tmp/plain.bin" >/dev/null 2>&1; then
+    fail "--lines on a non-ELF file should fail"
+fi
+
 # --gui fails cleanly when no Wayland compositor is reachable and stdout is not a TTY
 if "$BIN" --gui "$BIN" >/dev/null 2>"$tmp/gui.err"; then
     fail "--gui without compositor should fail when not on a TTY"

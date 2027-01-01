@@ -18,8 +18,11 @@ for the graphical window). It has no third-party library dependencies.
   headers, sections, symbols, dynamic entries, relocations, notes,
   security flags (PIE/NX/RELRO), and `vaddr ↔ offset` translation.
 - `src/disasm.c`: self-contained x86_64 instruction decoder with Intel
-  and AT&T formatting, symbol resolution, and intra-function jump arrow
-  layout (`--visualize-jumps`).
+  and AT&T formatting, symbol resolution, intra-function jump arrow
+  layout (`--visualize-jumps`), and DWARF `file:line` annotations.
+- `src/dwarf.c`: self-contained DWARF `.debug_line` decoder (v2-v5,
+  32-bit format) producing address rows for `--lines` and disassembly
+  annotations; DWARF64 and compressed sections are skipped.
 - `src/core.c`: self-contained `ET_CORE` note decoder (`NT_PRPSINFO`,
   `NT_SIGINFO`, `NT_PRSTATUS`, `NT_FILE`, `NT_AUXV`) and frame-pointer
   stack walker across `PT_LOAD` segments.
@@ -44,7 +47,8 @@ for the graphical window). It has no third-party library dependencies.
 
 ## Safety invariants
 
-- Every buffer read in `src/elf.c`, `src/disasm.c`, and `src/core.c` is
+- Every buffer read in `src/elf.c`, `src/disasm.c`, `src/dwarf.c`, and
+  `src/core.c` is
   bounds-checked against `td_buf_t.len`. Truncated or fuzzed ELF/core
   files degrade gracefully without out-of-bounds reads or integer
   overflows.

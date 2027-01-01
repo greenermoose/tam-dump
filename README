@@ -49,7 +49,9 @@ MODES AND FEATURES
     (-l), section headers (-S), symbols (--syms), dynamic tags,
     relocations, notes (--notes), section hex dump (-x <sec>), security
     flags (PIE, NX, RELRO), and x86_64 disassembly (-d, -D, -j,
-    -M intel|att, --no-show-raw-insn, --visualize-jumps).
+    -M intel|att, --no-show-raw-insn, --visualize-jumps). DWARF
+    .debug_line rows are listed with --lines, and disassembly carries
+    file:line annotations when debug info is present.
 
   Analysis:
     Side-by-side offset-aligned binary diff (--diff A B) with changed

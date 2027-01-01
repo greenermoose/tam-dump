@@ -1,6 +1,6 @@
 # P05: Binary diff, entropy, DWARF, and rebinding (0.5.0-0.5.4)
 
-Status: In progress (0.5.1, 2026-12-25)
+Status: In progress (0.6.1, 2027-01-01)
 
 ## Goal
 
@@ -13,9 +13,9 @@ while keeping zero third-party dependencies.
 | --- | --- | --- |
 | **0.5.0** | Side-by-side binary diff and per-block Shannon entropy | Done (2026-12-02) |
 | **0.5.1** | Fix the PTY test hang; the program is unchanged | Done (2026-12-25) |
-| **0.5.2** | Self-contained DWARF `.debug_line` decoder for `file:line` annotations | Planned |
-| **0.5.3** | AArch64 disassembler backend alongside x86_64 | Planned |
-| **0.5.4** | User `keymap.ini` rebinding via `libtam`'s key name parser | Planned |
+| **0.6.1** | Self-contained DWARF `.debug_line` decoder for `file:line` annotations | Done (2027-01-01) |
+| **0.6.2** | AArch64 disassembler backend alongside x86_64 | Planned |
+| **0.6.3** | User `keymap.ini` rebinding via `libtam`'s key name parser | Planned |
 
 A patch release may complete planned phase work (decision 2026-12-02),
 because P05 bundles five independent features.
@@ -56,13 +56,25 @@ because P05 bundles five independent features.
 
 ## Scope after 0.5.1
 
-- 0.5.2: self-contained DWARF `.debug_line` decoder for `file:line`
-  annotations.
-- 0.5.3: AArch64 disassembler backend alongside x86_64.
-- 0.5.4: user `keymap.ini` rebinding through `libtam`'s key name parser.
+- 0.6.1: self-contained DWARF `.debug_line` decoder for `file:line`
+  annotations. Done (2027-01-01): `src/dwarf.c` decodes DWARF v2-v5
+  line programs (32-bit format) into address rows; v5 directory/file
+  tables read `DW_FORM_string`, `DW_FORM_strp`, and
+  `DW_FORM_line_strp`. `tam-dump --lines` lists rows and disassembly
+  (CLI, TUI, and window) annotates instructions with `file:line` when
+  debug info is present. DWARF64 units and compressed
+  `.zdebug_line` sections are skipped. Renumbered from 0.5.2 because
+  0.5.2-0.5.7 were spent on other PH05 work (see ROADMAP.md).
+- 0.6.2: AArch64 disassembler backend alongside x86_64.
+- 0.6.3: user `keymap.ini` rebinding through `libtam`'s key name parser.
 
 ## Acceptance checks
 
+- `tests/test_dwarf.c` covers synthetic v4 and v5 line programs (state
+  machine, special opcodes, sequences, directory/file indexing),
+  truncated input, the ELF wrapper, the `--lines` dump, and the
+  disassembly annotation. Real `-gdwarf-4` and `-gdwarf-5` binaries
+  were checked row-for-row against `readelf --debug-dump=line`.
 - Unit tests cover entropy values (all-zero, all-symbols, 50/50,
   partial block, empty input) and diff analysis (identical, one-byte
   change, length mismatch, first offset, changed-offset cap).

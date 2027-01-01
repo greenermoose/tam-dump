@@ -3,9 +3,16 @@ WHATNOW
 What tam-dump is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2027-01-01, with W14
+Updated: 2027-01-01, with W15
 
 STATE
+
+  0.6.1 on dev (W15): self-contained DWARF `.debug_line` decoder
+  (`src/dwarf.c`, v2-v5, 32-bit format). `--lines` lists address rows
+  as `addr file:line:col`; disassembly (CLI, TUI, window) annotates
+  instructions with `file:line` when debug info is present. DWARF64
+  units and `.zdebug_line` are skipped. Verified against readelf on
+  real `-gdwarf-4`/`-gdwarf-5` binaries. Not installed.
 
   0.6.0 on dev (W14, NB89; committed locally, Fred pushes): added the
   tam-atom window alongside the terminal TUI (`--gui`, `--tui`,
@@ -68,20 +75,20 @@ NEXT
   1. Fred tries the 0.6.0 window (NB89): tam-dump <file> in tam-last,
      Quick Launch (no file prompt), tam-dump --tui <file>, tam-open on a
      binary, and tam-balm Go menu -> Hex viewer.
-  2. PH05 0.6.1: self-contained DWARF .debug_line decoding for
-     file:line annotations in disassembly/TUI. See
-     plans/P05-polish-and-extras.md. Add focused tests and fixtures.
-  3. PH05 0.6.2: AArch64 disassembler backend alongside x86_64,
+  2. PH05 0.6.2: AArch64 disassembler backend alongside x86_64,
      selected by ELF machine or explicit option as planned. Keep
      zero third-party dependencies and bounds-checked decoding.
-  4. PH05 0.6.3: user keymap.ini rebinding through libtam key name
+  3. PH05 0.6.3: user keymap.ini rebinding through libtam key name
      parsing. Update keys/keybindings.md and PTY/CLI coverage.
-  5. PH06 0.7.0 (proposed): nm-style symbol inspection.
+  4. PH06 0.7.0 (proposed): nm-style symbol inspection.
 
 WAITING FOR FRED
 
   Try the 0.6.0 window (NB89) in tam-last, Quick Launch, tam-open, and
-  tam-balm, plus the 0.5.0 diff and entropy features.
+  tam-balm, plus the 0.5.0 diff and entropy features. Try 0.6.1 with
+  `--lines` and `-d` on a binary built with `-g` (for example
+  `build/tam-dump` itself after building) and say whether the
+  `file:line` annotations help or clutter.
 
 WATCH OUT
 

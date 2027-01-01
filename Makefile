@@ -79,11 +79,11 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-DTAM_DUMP_VERSION='"$(VERSION)"' \
 	-Iinclude $(LIBTAM_CFLAGS) $(ATOM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/io.c src/hex.c src/elf.c src/disasm.c src/core.c \
+CORE_SRCS = src/io.c src/hex.c src/elf.c src/disasm.c src/core.c src/dwarf.c \
 	src/diff.c src/entropy.c src/binds.c src/view.c src/tui.c src/window.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
-TEST_NAMES = test_hex test_elf test_core test_diff test_entropy test_window
+TEST_NAMES = test_hex test_elf test_core test_diff test_entropy test_window test_dwarf
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 PTY_BIN = $(B)/tests/test_pty
 TAM_PANE ?= ../tam-pane/build/tam-pane

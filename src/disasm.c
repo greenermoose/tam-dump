@@ -625,16 +625,20 @@ int td_disasm_range(const td_buf_t *b, const td_elf_t *e,
     if (!b || !o || !t || !out || file_off > b->len) return -1;
     if (len > b->len - file_off) len = b->len - file_off;
 
+    td_dwarf_t dwarf;
+    bool have_dwarf = e && e->valid && td_dwarf_parse(b, e, &dwarf);
+    if (!have_dwarf) memset(&dwarf, 0, sizeof(dwarf));
+
     size_t cap = 256, ninsns = 0;
     td_insn_t *insns = malloc(cap * sizeof(*insns));
-    if (!insns) return -1;
+    if (!insns) { td_dwarf_free(&dwarf); return -1; }
 
     size_t pos = 0;
     while (pos < len) {
         if (ninsns == cap) {
             cap *= 2;
             td_insn_t *ni = realloc(insns, cap * sizeof(*ni));
-            if (!ni) { free(insns); return -1; }
+            if (!ni) { free(insns); td_dwarf_free(&dwarf); return -1; }
             insns = ni;
         }
         td_insn_t insn;
@@ -721,11 +725,18 @@ int td_disasm_range(const td_buf_t *b, const td_elf_t *e,
                 else fprintf(out, "  %s<%s+0x%llx>%s", t->c_sym, tname, (unsigned long long)tdelta, t->c_reset);
             }
         }
+        if (have_dwarf) {
+            const td_dwarf_row_t *drow = NULL;
+            if (td_dwarf_lookup(&dwarf, in->addr, &drow) && drow->file[0] && drow->line) {
+                fprintf(out, "  %s; %s:%u%s", t->c_dim, drow->file, drow->line, t->c_reset);
+            }
+        }
         fputc('\n', out);
     }
 
     free(jumps);
     free(insns);
+    td_dwarf_free(&dwarf);
     return ferror(out) ? -1 : 0;
 }
 
