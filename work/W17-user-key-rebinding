@@ -30,8 +30,9 @@ DONE
     session (F6 opens Jump, j does not) and runs every session under
     a private HOME/XDG tree so Fred's real key files cannot leak in.
     README mentions rebinding in one line.
-  - Bumped VERSION to 0.6.3; updated ROADMAP, P05, and WHATNOW. Fred's
-    trial is still waiting.
+  - Bumped VERSION to 0.6.3; updated ROADMAP, P05, and WHATNOW.
+    Installed via fred-install from 4523925 for Fred's trial (was
+    0.6.0; "fred-install undo tam-dump" goes back).
 
 CHECKED
 
