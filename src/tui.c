@@ -1199,6 +1199,8 @@ int td_tui_run(td_buf_t *b, td_elf_t *e, td_core_t *c, td_opts_t *o) {
     if (key_err[0]) set_status(&s, true, key_err);
 
     tam_tui_use(s.tui, s.actions, TD_TUI_VIEW);
+    tam_tui_guide_context(s.tui, "Reading files as bytes",
+        "Move through the bytes. Ctrl+E lists every command.");
     s.keys_fd = tam_tui_keys_watch(s.actions);
     if (s.keys_fd >= 0) tam_tty_watch_fd(&s.tty, s.keys_fd);
 
