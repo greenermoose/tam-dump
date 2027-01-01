@@ -88,11 +88,11 @@ NEXT
 
 WAITING FOR FRED
 
-  Plus the 0.5.0 diff and entropy features. Try 0.6.1 with
-  `--lines` and `-d` on a binary built with `-g` (for example
-  `build/tam-dump` itself after building) and say whether the
-  `file:line` annotations help or clutter. Try 0.6.2 with `-d` on an
+  Plus the 0.5.0 diff and entropy features. Try 0.6.2 with `-d` on an
   AArch64 object built with `clang --target=aarch64-linux-gnu`.
+
+  Fred tried the 0.6.1 `file:line` annotations on 2027-01-01: they
+  help.
 
 WATCH OUT
 
