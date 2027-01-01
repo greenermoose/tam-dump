@@ -88,11 +88,11 @@ NEXT
 
 WAITING FOR FRED
 
-  Plus the 0.5.0 diff and entropy features. Try 0.6.2 with `-d` on an
-  AArch64 object built with `clang --target=aarch64-linux-gnu`.
+  Plus the 0.5.0 diff and entropy features.
 
   Fred tried the 0.6.1 `file:line` annotations on 2027-01-01: they
-  help.
+  help. Fred tried 0.6.2 `-d` on a clang-built AArch64 object the
+  same day and confirmed the output.
 
 WATCH OUT
 
