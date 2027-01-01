@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=tam-dump
+GenericName=Binary Inspector
+Comment=Inspect binaries, ELF files, and core dumps
+Exec=tam-dump --gui %F
+Icon=utilities-terminal
+Terminal=false
+StartupWMClass=org.tamlinux.Dump
+Type=Application
+Categories=Development;Utility;
+MimeType=application/octet-stream;application/x-executable;application/x-sharedlib;application/x-elf;
+Keywords=hex;binary;elf;disassembly;core;

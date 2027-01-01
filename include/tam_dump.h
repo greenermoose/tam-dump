@@ -1,6 +1,8 @@
 #ifndef TAM_DUMP_H
 #define TAM_DUMP_H
 
+#include <tam_ui.h>
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -133,9 +135,10 @@ typedef struct {
     bool             show_raw_insn;
     bool             visualize_jumps;
 
-    /* TUI control */
+    /* TUI / Window control */
     bool             force_tui;
     bool             no_tui;
+    tam_ui_t         ui_ask;
 } td_opts_t;
 
 void td_opts_default(td_opts_t *o);
@@ -406,5 +409,9 @@ struct tam_tui_actions *td_actions_new(bool user, char *err, size_t cap);
 int td_binds_print(FILE *out);
 
 int td_tui_run(td_buf_t *b, td_elf_t *e, td_core_t *c, td_opts_t *o);
+
+#define TD_WINDOW_NONE (-2)
+int td_window_run(td_buf_t *b, td_elf_t *e, td_core_t *c, td_opts_t *o,
+                  bool have_file, char *why, size_t why_cap);
 
 #endif

@@ -15,12 +15,18 @@ non-interactive pipelines.
   - `auto` selects Unicode box-drawing (`│`, `─`, `┌`, `└`, `►`) on
     UTF-8 graphical terminals (`tam-last`, `xterm-256color`, `foot`),
     and plain ASCII (`|`, `-`, `/`, `\`, `>`) on `TERM=linux` or `TERM=dumb`.
-- **Interactive TUI vs. CLI:**
-  - When stdout is a TTY and no one-shot CLI dump flag (`-r`, `-p`, `-i`,
-    `-b`, `-h`, `-l`, `-S`, `-d`, `-D`, `--core`, `--strings`, `--no-tui`)
-    is specified, `tam-dump` launches the interactive TUI.
-  - Passing `-I` / `--interactive` forces TUI mode; passing `--no-tui`
-    forces streaming CLI output.
+- **Window vs. Interactive TUI vs. CLI:**
+  - When stdout and stdin are TTYs and no one-shot CLI dump flag (`-r`,
+    `-p`, `-i`, `-b`, `-h`, `-l`, `-S`, `-d`, `-D`, `--core`, `--strings`,
+    `--diff`, `--entropy`, `--no-tui`) is specified, `tam_ui_choose`
+    selects a `tam-atom` window on `tam-last` / desktop (`--gui` forces a
+    window; `--tui` or `-I` forces the terminal TUI), and automatically
+    selects the terminal TUI on `TERM=linux` or over SSH.
+  - Started as a window with no file (`tam-dump --gui`), it opens in an
+    empty state and asks for a file via the find bar instead of blocking
+    on `stdin`.
+  - Passing `--no-tui`, piped stdin, or piped stdout forces streaming CLI
+    output (unless `--gui` was passed).
 - **Terminal restoration:**
   - `tam_tty_install_restore` ensures raw mode, alternate screen, and
     cursor visibility are restored on exit or fatal signals.

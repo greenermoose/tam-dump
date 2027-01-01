@@ -1,8 +1,9 @@
 # tam-dump architecture
 
 `tam-dump` is a single native C17 executable linking only the C standard
-library, `libm` (for `log2`), Linux `<elf.h>`, and `libtam` (`libtam.a`).
-It has no third-party library dependencies.
+library, `libm` (for `log2`), Linux `<elf.h>`, `libtam` (`libtam-tui`,
+`libtam-actions`, `libtam-keymap`, `libtam`), and `libatom` (`libatom.a`,
+for the graphical window). It has no third-party library dependencies.
 
 ## Module layout
 
@@ -27,11 +28,19 @@ It has no third-party library dependencies.
   changed-offset list.
 - `src/entropy.c`: per-block Shannon entropy calculation, CLI bars, and
   the TUI sparkline.
-- `src/tui.c`: 4-view interactive TUI built on `libtam` (`tam_tty`,
-  `tam_key`, `tam_pager`) with jump history, live data inspector, search,
-  and `TERM=linux` degradation.
-- `src/main.c`: CLI argument parser, auto-detection of file format and
-  TTY vs. piped output, and mode dispatch.
+- `src/binds.c`: shared `tam-dump` action table (`td_actions_new`,
+  `td_binds_print`) used by both interactive faces.
+- `src/view.h`, `src/view.c`: face-independent viewer core (`td_viewer_t`:
+  overview/disasm builders, jump history, hex/ASCII search, reload/open,
+  role styles, inspector/status formatters, and shared cell painting).
+- `src/tui.c`: terminal face built on `libtam-tui` (`tam_tty`, `tam_tui`,
+  prompts, menu, Guide, OSC 52 copy, `TERM=linux` degradation).
+- `src/window.h`, `src/window.c`: graphical window built on `tam-atom`
+  (`atom_win_header_add`, view tabs, 6 Structure buttons, `atom_grid`,
+  Hex byte inspector with LE/BE button, `atom_find_bar`, Commands menu,
+  Guide, and `atom_status`).
+- `src/main.c`: CLI argument parser, `tam_ui_choose` face selection
+  (`--gui` / `--tui`), no-file prompt dispatch, and CLI mode dispatch.
 
 ## Safety invariants
 

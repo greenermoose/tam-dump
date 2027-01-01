@@ -3,21 +3,25 @@ TAM-DUMP - A BINARY, ELF, AND CORE DUMP INSPECTOR
 tam-dump combines the best features of objdump, hexdump, xxd, and readelf
 into a single native C17 program for examining core dumps, ELF files, and
 raw binary blobs. It works as a fast command-line filter when piped or
-given dump flags, and opens an interactive read-only TUI when run on a
-terminal, supporting both tam-last and the Linux kernel VT (TERM=linux).
+given dump flags, opens a tam-atom window from the desktop or tam-last
+(`--gui`), and runs as an interactive terminal TUI (`--tui`, `-I`, or on
+the Linux kernel VT `TERM=linux`).
 
-Follows the tam-idol 1.8.1 standard.
+Follows the tam-idol 1.18.0 standard.
 
 
 BUILD AND TRY
 
-  Needs a C17 compiler, Make, and libtam 0.64.0 or later, with libtam-tui, (plus standard
-  C and Linux system headers; no other external libraries).
+  Needs a C17 compiler, Make, libtam 0.64.1 or later (with libtam-tui),
+  and tam-atom 0.6.41 or later (with libatom.a), plus standard C and Linux
+  system headers (no third-party libraries). Pass LIBTAM_PREFIX and
+  ATOM_PREFIX when building against staged libraries.
 
     make
     make test
     make sanitize
     build/tam-dump playpen/sample.bin
+    build/tam-dump --tui playpen/sample.bin
     build/tam-dump -h -S -d playpen/sample.elf
     build/tam-dump --core playpen/sample.core
     build/tam-dump --diff playpen/sample-diff-a.bin playpen/sample-diff-b.bin
@@ -25,7 +29,8 @@ BUILD AND TRY
     printf 'hello\n' | build/tam-dump -p
     printf '68656c6c6f0a\n' | build/tam-dump -r -p
 
-  make install and make uninstall use PREFIX (default $HOME/.local).
+  make install and make uninstall use PREFIX (default $HOME/.local) and
+  also install share/applications/tam-dump.desktop.
   DESTDIR lets a packager stage the files. make clean removes build/.
 
 
@@ -60,9 +65,12 @@ MODES AND FEATURES
     PT_LOAD segments; disassembles around $rip and previews stack memory
     around $rsp.
 
-  Interactive TUI (tam-last and TERM=linux):
+  Interactive window & TUI (tam-atom window, tam-last, and TERM=linux):
     Four views: (1) Overview / Core Triage, (2) Hex + Live Data
-    Inspector, (3) Disassembly with jump arrows, (4) Structure tables.
+    Inspector (with clickable LE/BE toggle), (3) Disassembly with jump
+    arrows, (4) Structure tables (with 6 clickable subtabs). Uses the
+    shared find bar, Commands menu (Ctrl+E), Guide (g / Ctrl+G), and
+    status bar; asks for a file when started without one in a window.
     Automatic 16-color + ASCII fallback on TERM=linux. See
     keys/keybindings.md for all shortcuts.
 
@@ -70,7 +78,8 @@ MODES AND FEATURES
 WHERE THINGS ARE
 
   src/, include/   C17 source and headers
-  tests/           unit, CLI, and PTY tests
+  data/            desktop entry (tam-dump.desktop)
+  tests/           unit, CLI, PTY, window, and headless tests
   arch/            architecture and terminal/VT notes
   ideas/           notes from objdump, hexdump, xxd, readelf, hexyl, etc.
   keys/            keybindings (follows tam-idol 1.8.1)

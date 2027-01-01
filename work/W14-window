@@ -1,0 +1,47 @@
+W14 TAM-ATOM WINDOW, NB89 (0.6.0)
+
+Date: 2027-01-01
+AI harness: opencode (started), then agy 1.6.7 (finished)
+AI model: gemini-hydrogen-high
+Commits: pending commit on dev (Fred pushes)
+
+GUIDANCE
+
+  Fred: "Do the next work slice for tam-dump"
+  Fred: "/plan opencode started on the next work slice for tam-dump but ran
+  out of tokens before it could finish. Read its session, take over its work
+  claims, and finish up for it."
+
+DONE
+
+  - Split src/tui.c into a face-independent viewer core (src/view.h,
+    src/view.c) and the terminal face (src/tui.c).
+  - Added tam_ui_choose face selection (--gui, --tui) in src/main.c while
+    keeping pipes, dump flags, -I, --no-tui, and TERM=linux unchanged.
+  - Built the tam-atom window (src/window.h, src/window.c) with the
+    standard header, Overview/Hex/Disasm/Structure tabs, Structure's six
+    subtab buttons, one atom_grid for all four views, the Hex byte
+    inspector with clickable LE/BE toggle, shared find bar, Commands menu,
+    Guide (g / Ctrl+G), status line, and no-file startup prompt.
+  - Added data/tam-dump.desktop and ATOM_PREFIX / LIBTAM_MIN 0.64.1 support
+    in Makefile.
+  - Added tests/test_window.c (204 cross-face and edge-file checks at two
+    scales) and tests/headless.sh (two scales + no-file idle check on
+    headless tam-pane).
+  - Bumped VERSION to 0.6.0 and moved proposed PH06 to 0.7.0 in ROADMAP.md
+    and plans/P06-symbol-inspection.md.
+
+CHECKED
+
+  - make test (unit tests, test_window 204/204, test_pty, cli.sh,
+    headless.sh) and make sanitize (ASan+UBSan).
+  - tam-idol/tools/idol-check, check-keys.lua, and Grow prefix checks.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Ready for Fred's trial via fred-install. Next work waits on Fred's
+    trial and the remaining PH05 items (0.6.1-0.6.3) / PH06 (0.7.0).

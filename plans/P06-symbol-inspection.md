@@ -1,4 +1,4 @@
-# P06: Symbol inspection for interactive use and pipelines (0.6.0, proposed)
+# P06: Symbol inspection for interactive use and pipelines (0.7.0, proposed)
 
 Status: Proposed (2026-12-07)
 
@@ -96,7 +96,7 @@ full "inspect this binary's symbols" tool:
 
 ## Suggested milestone split
 
-- **0.6.0a / slice 1:** CLI symbol detail columns + filters/sort + stable
+- **0.7.0a / slice 1:** CLI symbol detail columns + filters/sort + stable
   pipeline output + tests.
-- **0.6.0b / slice 2:** TUI symbol browser/details + jump integration + PTY
+- **0.7.0b / slice 2:** TUI symbol browser/details + jump integration + PTY
   tests + docs.

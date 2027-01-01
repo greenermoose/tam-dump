@@ -3,9 +3,17 @@ WHATNOW
 What tam-dump is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2027-01-01, with W13
+Updated: 2027-01-01, with W14
 
 STATE
+
+  0.6.0 on dev (W14, NB89; committed locally, Fred pushes): added the
+  tam-atom window alongside the terminal TUI (`--gui`, `--tui`,
+  `tam_ui_choose`, standard header, 4 tabs, Structure's 6 buttons,
+  atom_grid, Hex inspector with LE/BE button, find bar, Commands menu,
+  Guide, status line, no-file startup prompt, data/tam-dump.desktop, and
+  ATOM_PREFIX in Makefile). Moved PH06 to 0.7.0. Installed via
+  fred-install for Fred's trial.
 
   0.5.7 on dev (W13): the build uses the libtam in
   LIBTAM_PREFIX when you name it, then PKG_CONFIG_PATH, then ~/.local.
@@ -57,33 +65,30 @@ STATE
 
 NEXT
 
-  1. Fred dogfoods 0.5.0 in tam-last and on a Linux kernel VT
-     (TERM=linux): build/tam-dump --diff playpen/sample-diff-a.bin
-     playpen/sample-diff-b.bin; build/tam-dump --entropy
-     playpen/sample.bin; build/tam-dump playpen/sample.bin and confirm
-     the Overview shows Entropy and the Hex inspector shows H=.
-     Done when Fred is satisfied with diff readability and VT output.
-  2. PH05 0.5.2: self-contained DWARF .debug_line decoding for
+  1. Fred tries the 0.6.0 window (NB89): tam-dump <file> in tam-last,
+     Quick Launch (no file prompt), tam-dump --tui <file>, tam-open on a
+     binary, and tam-balm Go menu -> Hex viewer.
+  2. PH05 0.6.1: self-contained DWARF .debug_line decoding for
      file:line annotations in disassembly/TUI. See
      plans/P05-polish-and-extras.md. Add focused tests and fixtures.
-  3. PH05 0.5.3: AArch64 disassembler backend alongside x86_64,
+  3. PH05 0.6.2: AArch64 disassembler backend alongside x86_64,
      selected by ELF machine or explicit option as planned. Keep
      zero third-party dependencies and bounds-checked decoding.
-  4. PH05 0.5.4: user keymap.ini rebinding through libtam key name
+  4. PH05 0.6.3: user keymap.ini rebinding through libtam key name
      parsing. Update keys/keybindings.md and PTY/CLI coverage.
+  5. PH06 0.7.0 (proposed): nm-style symbol inspection.
 
 WAITING FOR FRED
 
-  Try the 0.5.0 diff and entropy features in tam-last and on a kernel
-  VT. Confirm the patch-slice versioning recorded in ROADMAP.md is what
-  he wants for the remaining PH05 work.
+  Try the 0.6.0 window (NB89) in tam-last, Quick Launch, tam-open, and
+  tam-balm, plus the 0.5.0 diff and entropy features.
 
 WATCH OUT
 
   - Zero third-party libraries: link standard C/Linux system libraries,
-    libm, and libtam (static libtam.a) only.
-  - Keep the interactive TUI read-only for now; CLI -r handles hex to
-    binary conversion. Diff is CLI-only in 0.5.0.
+    libm, libtam (static libtam.a), and libatom (static libatom.a) only.
+  - Keep the interactive TUI and window read-only for now; CLI -r handles
+    hex to binary conversion. Diff is CLI-only.
   - --diff is offset-aligned (dhex-style); insertions make following
     bytes differ by design.
   - Run make test, make sanitize, and tam-idol/tools/idol-check before

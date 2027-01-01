@@ -134,7 +134,7 @@ static void create_stub_tam_open(const char *dir, const char *log_path) {
 }
 
 static void run_pty_session(const char *bin, const char *target, const char *term,
-                            bool test_mouse) {
+                            const char *extra_arg, bool test_mouse) {
     char tmpdir[] = "/tmp/tam-dump-pty-XXXXXX";
     assert(mkdtemp(tmpdir) != NULL);
     char log_path[512];
@@ -153,8 +153,14 @@ static void run_pty_session(const char *bin, const char *target, const char *ter
     if (s.pid == 0) {
         setenv("TERM", term, 1);
         setenv("PATH", new_path, 1);
-        char *const argv[] = { (char *)bin, (char *)target, NULL };
-        execv(bin, argv);
+        unsetenv("TAM_UI");
+        if (extra_arg) {
+            char *const argv[] = { (char *)bin, (char *)extra_arg, (char *)target, NULL };
+            execv(bin, argv);
+        } else {
+            char *const argv[] = { (char *)bin, (char *)target, NULL };
+            execv(bin, argv);
+        }
         _exit(127);
     }
 
@@ -297,9 +303,9 @@ static void run_pty_session(const char *bin, const char *target, const char *ter
 int main(int argc, char **argv) {
     assert(argc >= 2);
     const char *bin = argv[1];
-    /* Test interactive TUI on both tam-last (xterm-256color + mouse) and kernel VT (TERM=linux) */
-    run_pty_session(bin, bin, "xterm-256color", true);
-    run_pty_session(bin, bin, "linux", false);
+    /* Test interactive TUI with --tui (overriding desktop WAYLAND_DISPLAY) and on kernel VT (TERM=linux) */
+    run_pty_session(bin, bin, "xterm-256color", "--tui", true);
+    run_pty_session(bin, bin, "linux", NULL, false);
     puts("test_pty: all passed (xterm-256color + mouse and TERM=linux)");
     return 0;
 }

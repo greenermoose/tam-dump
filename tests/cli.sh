@@ -3,6 +3,8 @@ set -eu
 BIN="$1"
 VER="$2"
 
+unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY TAM_UI || true
+
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 # --version
@@ -13,6 +15,8 @@ got=$("$BIN" --version)
 "$BIN" --help | grep -q "binary, ELF, and core dump inspector" || fail "--help missing summary"
 "$BIN" --help | grep -q -- "--diff" || fail "--help missing --diff"
 "$BIN" --help | grep -q -- "--entropy" || fail "--help missing --entropy"
+"$BIN" --help | grep -q -- "--gui" || fail "--help missing --gui"
+"$BIN" --help | grep -q -- "--tui" || fail "--help missing --tui"
 "$BIN" --help | grep -q -- "--binds" || fail "--help missing --binds"
 
 # --binds
@@ -81,5 +85,14 @@ fi
 "$BIN" --no-color -S "$BIN" | grep -q "\.text" || fail "ELF sections missing .text"
 "$BIN" --no-color -d --disassemble=main "$BIN" | grep -q "ret" || fail "ELF disassemble=main missing ret"
 "$BIN" --no-color -d -M att --disassemble=main "$BIN" | grep -q "%" || fail "ELF AT&T syntax check failed"
+
+# --gui fails cleanly when no Wayland compositor is reachable and stdout is not a TTY
+if "$BIN" --gui "$BIN" >/dev/null 2>"$tmp/gui.err"; then
+    fail "--gui without compositor should fail when not on a TTY"
+fi
+grep -q "cannot open a window" "$tmp/gui.err" || fail "--gui missing error message"
+
+# Piped output stays plain hex even when --tui is absent
+"$BIN" --no-color --no-tui -n 16 "$BIN" | grep -q "00000000" || fail "--no-tui hex header missing"
 
 echo "tests/cli.sh: all passed"

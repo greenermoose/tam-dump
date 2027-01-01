@@ -1,5 +1,7 @@
 #include "tam_dump.h"
 
+#include <tam_uni.h>
+
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,6 +53,8 @@ static void print_help(FILE *out) {
         "      --color[=WHEN]    Color output: auto, always, never\n"
         "      --no-color        Disable color output\n"
         "      --border=STYLE    Border style: auto, unicode, ascii, none\n"
+        "      --gui             Open a window\n"
+        "      --tui             Use the terminal interface\n"
         "      --no-tui          Force non-interactive CLI output\n"
         "      --binds           Print effective interactive keybindings and exit\n"
         "  -V, --version         Print version and exit\n"
@@ -169,6 +173,8 @@ int main(int argc, char **argv) {
                 opts.no_tui = true;
             } else if (strcmp(a, "-I") == 0 || strcmp(a, "--interactive") == 0) {
                 opts.force_tui = true;
+            } else if (tam_ui_option(a, &opts.ui_ask)) {
+                /* --gui or --tui recorded in opts.ui_ask */
             } else if (strcmp(a, "--diff") == 0) {
                 opts.diff_mode = true;
             } else if (strncmp(a, "--diff=", 7) == 0) {
@@ -268,15 +274,64 @@ int main(int argc, char **argv) {
         return 2;
     }
 
+    (void)tam_locale_init();
+
+    bool in_tty = isatty(STDIN_FILENO) != 0;
+    bool out_tty = isatty(STDOUT_FILENO) != 0;
+    bool cli_only = opts.diff_mode || opts.reverse || has_other_output_mode(&opts) ||
+                    opts.want_entropy || opts.want_disasm || opts.no_tui ||
+                    opts.hex_style != TD_HEX_CANONICAL || opts.has_length ||
+                    opts.skip != 0;
+    bool piped_cli = (!in_tty || !out_tty) && !opts.force_tui &&
+                     opts.ui_ask != TAM_UI_GUI;
+
+    tam_ui_t chosen_ui = TAM_UI_PLAIN;
+    if (!cli_only && !piped_cli) {
+        char problem[256] = "";
+        tam_ui_t ask = opts.ui_ask;
+        if (ask == TAM_UI_AUTO && opts.force_tui) ask = TAM_UI_TUI;
+        const tam_ui_where_t where = {
+            .program = "tam-dump",
+            .ask = ask,
+            .in_tty = in_tty,
+            .out_tty = out_tty
+        };
+        chosen_ui = tam_ui_choose(&where, NULL, problem, sizeof(problem));
+        if (problem[0] != '\0') fprintf(stderr, "tam-dump: %s\n", problem);
+    }
+
+    if (chosen_ui == TAM_UI_GUI && !opts.path) {
+        td_buf_t buf;
+        td_elf_t elf;
+        td_core_t core;
+        memset(&elf, 0, sizeof(elf));
+        memset(&core, 0, sizeof(core));
+        if (td_buf_from_mem(&buf, NULL, 0, NULL) != 0) {
+            fprintf(stderr, "tam-dump: out of memory\n");
+            return 1;
+        }
+        char why[256] = "";
+        int wrc = td_window_run(&buf, &elf, &core, &opts, false, why, sizeof(why));
+        td_core_free(&core);
+        td_elf_free(&elf);
+        td_buf_close(&buf);
+        if (wrc != TD_WINDOW_NONE) return wrc == 0 ? 0 : 1;
+        if (!in_tty || !out_tty) {
+            fprintf(stderr, "tam-dump: cannot open a window: %s\n", why);
+            return 1;
+        }
+        fprintf(stderr, "tam-dump: no window: %s\n", why);
+        chosen_ui = TAM_UI_TUI;
+    }
+
     td_buf_t buf;
     if (td_buf_open(&buf, opts.path) != 0) {
         fprintf(stderr, "tam-dump: %s: %s\n", opts.path ? opts.path : "<stdin>", strerror(errno));
         return 1;
     }
 
-    bool is_tty = isatty(STDOUT_FILENO) != 0;
     td_theme_t theme;
-    td_theme_init(&theme, opts.color_mode, opts.border_mode, is_tty);
+    td_theme_init(&theme, opts.color_mode, opts.border_mode, out_tty);
 
     if (opts.diff_mode) {
         td_buf_t buf_b;
@@ -355,14 +410,25 @@ int main(int argc, char **argv) {
             did_elf_action = true;
         }
         if (!did_elf_action && rc == 0) {
-            bool want_tui = opts.force_tui ||
-                            (!opts.no_tui && is_tty && isatty(STDIN_FILENO) &&
-                             opts.hex_style == TD_HEX_CANONICAL && !opts.has_length && opts.skip == 0);
-            if (want_tui) {
+            if (chosen_ui == TAM_UI_GUI || chosen_ui == TAM_UI_TUI) {
                 td_core_t core;
                 memset(&core, 0, sizeof(core));
                 if (has_elf) (void)td_core_parse(&buf, &elf, &core);
-                rc = td_tui_run(&buf, &elf, &core, &opts);
+                if (chosen_ui == TAM_UI_GUI) {
+                    char why[256] = "";
+                    rc = td_window_run(&buf, &elf, &core, &opts, true, why, sizeof(why));
+                    if (rc == TD_WINDOW_NONE) {
+                        if (in_tty && out_tty) {
+                            fprintf(stderr, "tam-dump: no window: %s\n", why);
+                            rc = td_tui_run(&buf, &elf, &core, &opts);
+                        } else {
+                            fprintf(stderr, "tam-dump: cannot open a window: %s\n", why);
+                            rc = 1;
+                        }
+                    }
+                } else {
+                    rc = td_tui_run(&buf, &elf, &core, &opts);
+                }
                 td_core_free(&core);
             } else {
                 rc = td_hex_dump(&buf, &opts, &theme, stdout);
