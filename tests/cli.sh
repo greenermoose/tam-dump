@@ -28,6 +28,25 @@ echo "$binds" | grep -q "	open	" || fail "--binds missing open"
 echo "$binds" | grep -q "	goto	" || fail "--binds missing goto"
 echo "$binds" | grep -q "	find	" || fail "--binds missing find"
 
+# User key file: rebind goto from j to F6 (isolated config, never Fred's)
+keycfg=$(mktemp -d)
+mkdir -p "$keycfg/config/tamlinux/keys" "$keycfg/home" "$keycfg/data"
+printf 'include standard\nunbind tam-dump j\nbind tam-dump F6 goto\n' > "$keycfg/config/tamlinux/keys/tam-dump.keys"
+rebound=$(env -u TAMLINUX_ACTIONS_FILE HOME="$keycfg/home" XDG_CONFIG_HOME="$keycfg/config" XDG_DATA_HOME="$keycfg/data" "$BIN" --binds)
+echo "$rebound" | grep -q "	F6	goto	" || fail "--binds missing rebound F6 goto"
+if echo "$rebound" | grep -q "	j	goto	"; then
+    fail "--binds still shows unbound j goto"
+fi
+
+# A bad user key file falls back to the built-in keys, exit 0
+printf 'bind tam-dump F6 no-such-command\n' >> "$keycfg/config/tamlinux/keys/tam-dump.keys"
+fallback=$(env -u TAMLINUX_ACTIONS_FILE HOME="$keycfg/home" XDG_CONFIG_HOME="$keycfg/config" XDG_DATA_HOME="$keycfg/data" "$BIN" --binds)
+echo "$fallback" | grep -q "	j	goto	" || fail "--binds bad-file fallback missing built-in j goto"
+if echo "$fallback" | grep -q "	F6	goto	"; then
+    fail "--binds bad-file fallback kept rebound F6 goto"
+fi
+rm -rf "$keycfg"
+
 # Plain hex round-trip via stdin
 out=$(printf 'Tamlinux\n' | "$BIN" -p)
 [ "$out" = "54616d6c696e75780a" ] || fail "plain hex got '$out'"

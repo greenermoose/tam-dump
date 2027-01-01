@@ -1,6 +1,6 @@
 # P05: Binary diff, entropy, DWARF, and rebinding (0.5.0-0.5.4)
 
-Status: In progress (0.6.2, 2027-01-01)
+Status: In progress (0.6.3 code done 2027-01-01; Fred trial pending)
 
 ## Goal
 
@@ -15,7 +15,7 @@ while keeping zero third-party dependencies.
 | **0.5.1** | Fix the PTY test hang; the program is unchanged | Done (2026-12-25) |
 | **0.6.1** | Self-contained DWARF `.debug_line` decoder for `file:line` annotations | Done (2027-01-01) |
 | **0.6.2** | AArch64 disassembler backend alongside x86_64 | Done (2027-01-01) |
-| **0.6.3** | User `keymap.ini` rebinding via `libtam`'s key name parser | Planned |
+| **0.6.3** | User key rebinding via `libtam-tui` action files and key files | Done (2027-01-01) |
 
 A patch release may complete planned phase work (decision 2026-12-02),
 because P05 bundles five independent features.
@@ -77,7 +77,16 @@ because P05 bundles five independent features.
   `td_disasm_range`, so the CLI, TUI, and window all inherit it, with
   jump lanes, symbol names, and DWARF annotations unchanged. NEON,
   SVE, FP, and AArch64 core-dump registers stay out of scope.
-- 0.6.3: user `keymap.ini` rebinding through `libtam`'s key name parser.
+- 0.6.3: user key rebinding. Done (2027-01-01): the mechanism arrived
+  with 0.5.5 (`libtam-tui` action files plus the layered `.keys` files;
+  `tam_tui_actions_load(user=true)` in both the TUI and the window,
+  live reload on `tam-keys reload`, `--binds` prints the effective
+  table). This slice documents it in `keys/keybindings.md` (file
+  locations, `bind`/`unbind` format, precedence, bad-file fallback) and
+  covers it with tests: `tests/cli.sh` checks a rebound `goto`
+  (`j` to `F6`) in `--binds` and the built-in fallback for a bad file,
+  and `tests/test_pty.c` drives the rebound key in the TUI under a
+  private home. The program code is unchanged from 0.6.2.
 
 ## Acceptance checks
 

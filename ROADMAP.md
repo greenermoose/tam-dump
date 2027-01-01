@@ -4,8 +4,8 @@
 the best features of `objdump`, `hexdump`, `xxd`, `readelf`, and `hexyl`
 for `tam-last` and the Linux kernel VT (`TERM=linux`).
 
-- **Current version:** `0.6.2` (branch `dev`)
-- **Progress:** 4 of 7 phases done (PH01–PH04). PH05 in progress; `0.6.0` adds the `tam-atom` window, `0.6.1` adds DWARF `.debug_line` decoding, and `0.6.2` adds the AArch64 disassembler backend; PH06 (`0.7.0`) proposed.
+- **Current version:** `0.6.3` (branch `dev`)
+- **Progress:** 4 of 7 phases done (PH01–PH04). PH05 in progress; `0.6.0` adds the `tam-atom` window, `0.6.1` adds DWARF `.debug_line` decoding, `0.6.2` adds the AArch64 disassembler backend, and `0.6.3` documents and tests user key rebinding; PH06 (`0.7.0`) proposed.
 - **Versioning:** Minor bumps open a phase; patch bumps deliver its
   planned slices and fix defects within it.
 
@@ -76,7 +76,7 @@ for `tam-last` and the Linux kernel VT (`TERM=linux`).
 | **0.6.0** | Graphical window on `tam-atom` (`--gui` / `--tui`), no-file prompt, `.desktop`, `ATOM_PREFIX` | Done (2027-01-01) |
 | **0.6.1** | Self-contained DWARF `.debug_line` decoding for `file:line` annotations | Done (2027-01-01) |
 | **0.6.2** | AArch64 disassembler backend alongside x86_64 | Done (2027-01-01) |
-| **0.6.3** | User `keymap.ini` rebinding through `libtam`'s key name parser | Planned |
+| **0.6.3** | User key rebinding documented and tested (mechanism since 0.5.5) | Done (2027-01-01) |
 
 ### Phase PH06: Symbol inspection for interactive use and pipelines (0.7.0, proposed) — [P06-symbol-inspection.md](plans/P06-symbol-inspection.md)
 

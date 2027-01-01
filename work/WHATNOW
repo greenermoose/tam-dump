@@ -3,9 +3,16 @@ WHATNOW
 What tam-dump is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2027-01-01, with W16
+Updated: 2027-01-01, with W17
 
 STATE
+
+  0.6.3 on dev (W17): user key rebinding documented and tested. The
+  mechanism arrived with 0.5.5 (libtam-tui layered action/key files,
+  live reload, --binds); this slice adds the "Your own keys" section
+  in keys/keybindings.md, CLI coverage (--binds rebound and bad-file
+  fallback) and a PTY rebound-key session, all under a private home.
+  The program code is unchanged from 0.6.2. Fred's trial is waiting.
 
   0.6.2 on dev (W16): self-contained AArch64 disassembler backend
   (`src/disasm_aarch64.c`) alongside x86_64, core integer subset
@@ -79,16 +86,17 @@ STATE
 
 NEXT
 
-  1. PH05 0.6.3: user keymap.ini rebinding through libtam key name
-     parsing. Update keys/keybindings.md and PTY/CLI coverage.
-  2. PH06 0.7.0 (proposed): nm-style symbol inspection.
+  1. PH06 0.7.0 (proposed): nm-style symbol inspection. Waiting for
+     Fred's review of plans/P06.
 
   (Fred accepted the 0.6.0 window, NB89, on 2027-01-01; see the
   0.9 report in tamlinux-private.)
 
 WAITING FOR FRED
 
-  Nothing at present.
+  Fred's trial of 0.6.3 rebinding: the F6 example in
+  keys/keybindings.md ("Your own keys"), then --binds and F6/j in the
+  TUI. PH05 closes when he accepts it.
 
   Fred tried the 0.6.1 `file:line` annotations on 2027-01-01: they
   help. Fred tried 0.6.2 `-d` on a clang-built AArch64 object the

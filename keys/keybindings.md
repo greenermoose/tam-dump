@@ -53,7 +53,36 @@ both universal `Ctrl` bindings and read-only single-key shortcuts apply.
 | `s` | `toggle-squeeze` | Toggle duplicate-line squeezing (`*`) in Hex view |
 | `q` | `quit` | Alias for `Ctrl+Q` (read-only surface) |
 
+## Your own keys (0.6.3)
+
+Rebind any action above in your own key files; the last definition of a key
+wins. Write `~/.config/tamlinux/keys/tam-dump.keys`, starting with
+`include standard`, where `standard` is
+`~/.config/tamlinux/keys/standard.keys` layered over the shipped standard
+keys:
+
+```
+include standard
+unbind tam-dump j
+bind tam-dump F6 goto
+```
+
+`bind PROGRAM KEY COMMAND` adds a key to a command, `unbind PROGRAM KEY`
+takes one away. `PROGRAM` may be `any` (the line is skipped for commands
+this program does not have); command names are the ids in the tables above
+and in `tam-dump --binds`, which prints the bindings actually in effect.
+Keys use `libtam` key names (`Ctrl+F`, `F6`, `Shift+Tab`, `Alt+<`, ...).
+
+Precedence, lowest first: built-in keys, shipped key files, your
+`standard.keys`, your `tam-dump.keys`, then the shared action files. After
+editing, run `tam-keys reload`: running programs read their keys again (the
+window says "Keys reloaded"). A file with an error — an unknown command or
+key name — is rejected as a whole: the keys already in effect stay, the TUI
+and window show the problem in the status line, and `--binds` falls back to
+the built-in keys.
+
 ## Key migrations (D97)
 
 - `0.5.3`: `g` moved from jump-to to `guidance` (D357); `goto` moved to `j`.
 - `0.5.5`: `Ctrl+E` opens the shared commands menu (`execute`), `Ctrl+O` opens a file through `tam-open` (`open`), and `tam-dump --binds` prints the effective bindings loaded through `libtam-tui` (supporting user key files and live reload).
+- `0.6.3`: user rebinding documented above and covered by CLI/PTY tests; the mechanism itself arrived with 0.5.5.

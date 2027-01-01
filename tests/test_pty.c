@@ -153,6 +153,15 @@ static void run_pty_session(const char *bin, const char *target, const char *ter
     if (s.pid == 0) {
         setenv("TERM", term, 1);
         setenv("PATH", new_path, 1);
+        /* Private home: user key files must never leak in from the real
+         * config, or a rebinding there would change these tests. */
+        setenv("HOME", tmpdir, 1);
+        char cfg[512], data[512];
+        snprintf(cfg, sizeof(cfg), "%s/config", tmpdir);
+        snprintf(data, sizeof(data), "%s/data", tmpdir);
+        setenv("XDG_CONFIG_HOME", cfg, 1);
+        setenv("XDG_DATA_HOME", data, 1);
+        unsetenv("TAMLINUX_ACTIONS_FILE");
         unsetenv("TAM_UI");
         if (extra_arg) {
             char *const argv[] = { (char *)bin, (char *)extra_arg, (char *)target, NULL };
@@ -300,12 +309,85 @@ static void run_pty_session(const char *bin, const char *target, const char *ter
     close(s.master);
 }
 
+/* User key file (0.6.3): goto moves from j to F6. F6 must open the Jump
+ * prompt and j must not: if j still opened it, the closing q would type
+ * into the prompt instead of quitting, and the wait below would fail. */
+static void run_pty_rebind_session(const char *bin, const char *target) {
+    char tmpdir[] = "/tmp/tam-dump-pty-keys-XXXXXX";
+    assert(mkdtemp(tmpdir) != NULL);
+    char keys_dir[512], keys_path[512], cfg[512], data[512];
+    snprintf(cfg, sizeof(cfg), "%s/config", tmpdir);
+    snprintf(data, sizeof(data), "%s/data", tmpdir);
+    snprintf(keys_dir, sizeof(keys_dir), "%s/config/tamlinux/keys", tmpdir);
+    snprintf(keys_path, sizeof(keys_path), "%s", keys_dir);
+    assert(strlen(keys_path) + strlen("/tam-dump.keys") < sizeof(keys_path));
+    strcat(keys_path, "/tam-dump.keys");
+    assert(mkdir(cfg, 0755) == 0);
+    assert(mkdir(data, 0755) == 0);
+    char tamlinux_dir[512];
+    snprintf(tamlinux_dir, sizeof(tamlinux_dir), "%s/config/tamlinux", tmpdir);
+    assert(mkdir(tamlinux_dir, 0755) == 0);
+    assert(mkdir(keys_dir, 0755) == 0);
+    FILE *kf = fopen(keys_path, "w");
+    assert(kf != NULL);
+    assert(fputs("include standard\nunbind tam-dump j\nbind tam-dump F6 goto\n", kf) >= 0);
+    assert(fclose(kf) == 0);
+
+    session_t s = { .master = -1 };
+    struct winsize ws = { .ws_row = 24, .ws_col = 80 };
+    s.pid = forkpty(&s.master, NULL, NULL, &ws);
+    assert(s.pid >= 0);
+    if (s.pid == 0) {
+        setenv("TERM", "xterm-256color", 1);
+        setenv("HOME", tmpdir, 1);
+        setenv("XDG_CONFIG_HOME", cfg, 1);
+        setenv("XDG_DATA_HOME", data, 1);
+        unsetenv("TAMLINUX_ACTIONS_FILE");
+        unsetenv("TAM_UI");
+        char *const argv[] = { (char *)bin, "--tui", (char *)target, NULL };
+        execv(bin, argv);
+        _exit(127);
+    }
+    s.cap = calloc(1, CAP_SIZE);
+    assert(s.cap != NULL);
+
+    wait_for(&s, "tam-dump");
+    wait_for(&s, "Entropy");
+
+    send_str(&s, "\033[17~"); /* F6 */
+    wait_for(&s, "Jump");
+    send_key(&s, '\x1b');
+    /* The prompt's status line is replaced by the hints again; the cell
+     * differ does not resend unchanged body text such as "Entropy". */
+    wait_for(&s, "Guide");
+
+    send_key(&s, 'j');
+    send_key(&s, 'q');
+
+    long long deadline = now_ms() + FAIL_AFTER_MS;
+    while (read_more(&s, deadline, "program did not quit after rebound keys")) {}
+
+    int status = 0;
+    assert(waitpid(s.pid, &status, 0) == s.pid);
+    assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+
+    unlink(keys_path);
+    rmdir(keys_dir);
+    rmdir(tamlinux_dir);
+    rmdir(cfg);
+    rmdir(data);
+    rmdir(tmpdir);
+    free(s.cap);
+    close(s.master);
+}
+
 int main(int argc, char **argv) {
     assert(argc >= 2);
     const char *bin = argv[1];
     /* Test interactive TUI with --tui (overriding desktop WAYLAND_DISPLAY) and on kernel VT (TERM=linux) */
     run_pty_session(bin, bin, "xterm-256color", "--tui", true);
     run_pty_session(bin, bin, "linux", NULL, false);
-    puts("test_pty: all passed (xterm-256color + mouse and TERM=linux)");
+    run_pty_rebind_session(bin, bin);
+    puts("test_pty: all passed (xterm-256color + mouse, TERM=linux, rebound keys)");
     return 0;
 }

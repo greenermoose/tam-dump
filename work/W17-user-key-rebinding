@@ -1,0 +1,68 @@
+W17 USER KEY REBINDING (0.6.3)
+
+Date: 2027-01-01
+AI harness: Muse Code
+AI model: muse-ember-1.1
+Commits: this one
+
+GUIDANCE
+
+  Fred: "Do the next work slice for tam-dump", then "go" on the plan.
+
+DONE
+
+  - PH05 0.6.3, the first agent item in NEXT: user key rebinding is
+    documented and tested. The mechanism itself arrived with 0.5.5
+    (NB22): src/binds.c loads the layered user files through
+    libtam-tui (tam_tui_actions_load with user=true) in both the TUI
+    and the window, running programs reload on "tam-keys reload",
+    and --binds prints the effective table. No program code changed.
+  - keys/keybindings.md gains a "Your own keys" section: the files
+    (~/.config/tamlinux/keys/tam-dump.keys with "include standard",
+    plus standard.keys and the shared action files), the bind/unbind
+    format with a worked j-to-F6 example, precedence (built-in,
+    shipped, standard.keys, tam-dump.keys, shared action files),
+    live reload, and the bad-file fallback (whole user layer rejected,
+    keys in effect stay, status line shows the problem).
+  - Tests: tests/cli.sh checks --binds under a private config for a
+    rebound goto (F6 yes, j no) and for the built-in fallback when the
+    file names an unknown command. tests/test_pty.c gains a rebound
+    session (F6 opens Jump, j does not) and runs every session under
+    a private HOME/XDG tree so Fred's real key files cannot leak in.
+    README mentions rebinding in one line.
+  - Bumped VERSION to 0.6.3; updated ROADMAP, P05, and WHATNOW. Fred's
+    trial is still waiting.
+
+CHECKED
+
+  - Probe before editing: with a private XDG_CONFIG_HOME holding
+    "unbind tam-dump j / bind tam-dump F6 goto", --binds showed F6 goto
+    and no j; appending an unknown command restored the built-in j
+    with exit 0. Fred's own standard.keys "bind any F5 update" already
+    showed in the baseline --binds.
+  - make test, make sanitize, idol-check: see the commit; the PTY
+    suite (xterm-256color + mouse, TERM=linux, rebound keys) and the
+    CLI suite pass.
+  - Note on running test_pty by hand: pass a relative path
+    (build/tam-dump, as make does). An absolute path lengthens the
+    status-line file name and the mouse click on the q Quit hint
+    misses; that failure also happens with the HEAD test and is not
+    a code defect.
+
+FAILED
+
+  - Nothing shipped broken. Two test-authoring mistakes were caught
+    and fixed in the slice: a format-truncation warning (-Werror) on
+    path building in the new PTY session, and a wait for "Entropy"
+    after Escape that the cell differ never resends; the wait now
+    uses the redrawn status hints.
+
+HANDOFF
+
+  - Fred's trial of 0.6.3 is waiting: put the F6 example from
+    keys/keybindings.md in ~/.config/tamlinux/keys/tam-dump.keys,
+    run "tam-dump --binds" (F6 goto, no j), then "tam-keys reload"
+    with tam-dump open and try F6 and j.
+  - Next agent slice is PH06 0.7.0 (nm-style symbol inspection,
+    plans/P06), proposed and waiting for Fred's review. PH05 closes
+    when Fred accepts the 0.6.3 trial.

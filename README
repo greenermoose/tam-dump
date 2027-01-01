@@ -77,6 +77,8 @@ MODES AND FEATURES
     arrows, (4) Structure tables (with 6 clickable subtabs). Uses the
     shared find bar, Commands menu (Ctrl+E), Guide (g / Ctrl+G), and
     status bar; asks for a file when started without one in a window.
+    Rebind keys in ~/.config/tamlinux/keys/tam-dump.keys (see
+    keys/keybindings.md); --binds prints the bindings in effect.
     Automatic 16-color + ASCII fallback on TERM=linux. See
     keys/keybindings.md for all shortcuts.
 
